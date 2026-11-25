@@ -1,19 +1,37 @@
 # GooglePhotosScreenSaver
 
-**Photo Wallpaper** is a Windows tray app written in C#. It changes the desktop background on an interval you choose, using photos from local folders.
+Two Windows apps, written in C#, that show photos from the same list of local folders:
 
-## Features
+- **Photo Wallpaper**: a tray app that changes the desktop background on an interval you choose.
+- **Photo Screen Saver**: a Windows screen saver (`PhotoScreenSaver.scr`) with its own speed setting.
+
+Both are **multi-monitor aware: each monitor shows a different photo.**
+
+## Wallpaper features
 
 - Uses a configured list of folders. Every photo in each folder **and all of its subfolders** is included.
 - Configurable change interval: seconds, minutes, hours or days (10 seconds to 7 days).
 - Shuffle mode (each photo once per cycle, never the same photo twice in a row) or in-order mode.
 - Picture position: Fill, Fit, Stretch, Tile, Center or Span.
+- A different photo on each monitor. With **Span**, one photo stretches across all monitors instead.
 - Rescans the folders every N minutes, so photos you add or delete are picked up automatically.
-- Tray menu: **Next wallpaper**, **Pause/Resume**, **Rescan folders**, **Show current photo in folder**, **Settings**, **Exit**.
+- Tray menu: **Next wallpaper**, **Pause/Resume**, **Rescan folders**, **Show current photo(s) in folder** (one entry per monitor), **Settings**, **Exit**.
 - Optional **Start with Windows**.
 - Optional **HEIC to JPG conversion** for iPhone photos (see below).
 
 Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`, `.tif`, `.tiff`. Hidden and system files and folders are skipped, as are folders you don't have permission to read.
+
+## Screen saver features
+
+- Uses the **same folders** as the wallpaper. Edit them in either app's settings; the other app picks up the change.
+- Its **own speed**: 2 to 3600 seconds per photo (default 10), separate from the wallpaper's interval.
+- Opens one full-screen window per monitor, and each monitor shows a **different photo** at the same time.
+- **Fit** (whole photo, black bars) or **Fill** (fills the screen, crops the edges).
+- Shuffle or in order, and an optional file-name caption.
+- Follows the EXIF rotation from cameras and phones.
+- HEIC photos with no JPG are shown directly. They're decoded in memory, and nothing is written to your folders.
+- Works in the small preview in Windows' Screen Saver Settings, and its **Settings...** button opens the screen saver's options.
+- Closes on any key press, click, or mouse movement of more than a few pixels.
 
 ## Build and run
 
@@ -25,6 +43,16 @@ dotnet run --project src/PhotoWallpaper
 # or produce a folder you can copy anywhere:
 dotnet publish src/PhotoWallpaper -c Release -r win-x64 --self-contained false -o publish
 ```
+
+### Install the screen saver
+
+```powershell
+dotnet publish src/PhotoWallpaper.ScreenSaver -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish-scr
+```
+
+This produces a single file, `publish-scr\PhotoScreenSaver.scr`. Copy it somewhere permanent, such as `C:\Program Files\PhotoScreenSaver\`. Then right-click it and choose **Install**, which opens Screen Saver Settings with it selected. You can also open Screen Saver Settings from the wallpaper app's settings window.
+
+To try it without installing, run `PhotoScreenSaver.scr /s` (full screen) or `PhotoScreenSaver.scr /c` (settings).
 
 The app starts in the notification area. On first run it uses your **Pictures** folder. Double-click the tray icon to open Settings, where you can add or remove folders, see how many photos they contain, and set the interval.
 
@@ -46,7 +74,13 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
   "startWithWindows": false,
   "rescanMinutes": 60,
   "convertHeicToJpg": false,
-  "heicJpegQuality": 90
+  "heicJpegQuality": 90,
+  "screenSaver": {
+    "intervalSeconds": 10,
+    "shuffle": true,
+    "fit": "Fit",
+    "showFileName": false
+  }
 }
 ```
 
@@ -60,6 +94,12 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
 | `rescanMinutes` | How often to rescan the folders for changes. `0` turns it off (use **Rescan folders** instead). |
 | `convertHeicToJpg` | `true` to convert HEIC/HEIF photos that have no JPG of the same name. Off by default because it writes new files into your photo folders. |
 | `heicJpegQuality` | JPEG quality for converted photos, `1`-`100`. |
+| `screenSaver.intervalSeconds` | Screen saver speed: seconds per photo, `2`-`3600`. |
+| `screenSaver.shuffle` | Random or in-order for the screen saver. |
+| `screenSaver.fit` | `Fit` (whole photo) or `Fill` (crop to fill the screen). |
+| `screenSaver.showFileName` | Show the file name in the corner of each monitor. |
+
+The top-level settings (other than `folders`) apply to the wallpaper; the `screenSaver` section applies to the screen saver. Each app saves only its own part, plus the shared folder list, so neither overwrites the other.
 
 Backslashes in JSON paths must be doubled (`\\`).
 
@@ -82,7 +122,10 @@ Details:
 ## Project layout
 
 ```
-src/PhotoWallpaper.Core     Cross-platform logic: settings, folder scanning, HEIC conversion, rotation order
-src/PhotoWallpaper          WinForms tray app: settings UI, timers, wallpaper (SystemParametersInfo)
+src/PhotoWallpaper.Core         Cross-platform logic: settings, folder scanning, HEIC conversion,
+                                rotation order (one distinct photo per monitor), screen saver arguments
+src/PhotoWallpaper.Windows      Shared WinForms pieces (the folder list editor)
+src/PhotoWallpaper              Wallpaper tray app: settings UI, timers, per-monitor wallpaper (IDesktopWallpaper)
+src/PhotoWallpaper.ScreenSaver  Screen saver: /s, /p and /c modes, one window per monitor
 tests/PhotoWallpaper.Tests  xUnit tests for the core (run on any OS: dotnet test)
 ```

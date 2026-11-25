@@ -21,7 +21,10 @@ public enum WallpaperStyle
     Span,
 }
 
-/// <summary>User-configurable settings, persisted as JSON.</summary>
+/// <summary>
+/// User-configurable settings, persisted as JSON and shared by the wallpaper app and the screen saver.
+/// The wallpaper settings are at the top level; the screen saver has its own section.
+/// </summary>
 public sealed class AppSettings
 {
     public static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(10);
@@ -57,6 +60,15 @@ public sealed class AppSettings
 
     /// <summary>JPEG quality (1-100) for converted HEIC photos.</summary>
     public int HeicJpegQuality { get; set; } = 90;
+
+    private ScreenSaverSettings _screenSaver = new();
+
+    /// <summary>Screen saver options. The screen saver uses the same <see cref="Folders"/> as the wallpaper.</summary>
+    public ScreenSaverSettings ScreenSaver
+    {
+        get => _screenSaver;
+        set => _screenSaver = value ?? new ScreenSaverSettings();
+    }
 
     /// <summary>The configured interval, clamped to the supported range.</summary>
     [JsonIgnore]

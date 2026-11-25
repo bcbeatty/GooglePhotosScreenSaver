@@ -26,6 +26,20 @@ public static class JsonFileStore
             // A corrupt file should not stop the app from starting.
             return createDefault();
         }
+        catch (IOException)
+        {
+            // The other app is writing the file at this moment; try once more shortly after.
+            Thread.Sleep(200);
+            try
+            {
+                using var stream = File.OpenRead(path);
+                return JsonSerializer.Deserialize<T>(stream, Options) ?? createDefault();
+            }
+            catch (Exception ex) when (ex is IOException or JsonException)
+            {
+                return createDefault();
+            }
+        }
     }
 
     public static void Save<T>(string path, T value)

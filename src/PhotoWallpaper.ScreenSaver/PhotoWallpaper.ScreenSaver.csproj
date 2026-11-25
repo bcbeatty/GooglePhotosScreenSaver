@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PhotoWallpaper.ScreenSaver</RootNamespace>
+    <!-- Windows lists a screen saver by its file name, so this becomes "PhotoScreenSaver" in Screen Saver Settings. -->
+    <AssemblyName>PhotoScreenSaver</AssemblyName>
+    <AssemblyTitle>Photo Screen Saver</AssemblyTitle>
+    <Product>Photo Screen Saver</Product>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <!-- dotnet publish -r win-x64 -p:PublishSingleFile=true gives one self-contained-in-a-file .scr. -->
+  <PropertyGroup Condition="'$(PublishSingleFile)' == 'true'">
+    <!-- Bundle ImageMagick's native DLL (used to show HEIC photos) inside the single file too. -->
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PhotoWallpaper.Core\PhotoWallpaper.Core.csproj" />
+    <ProjectReference Include="..\PhotoWallpaper.Windows\PhotoWallpaper.Windows.csproj" />
+  </ItemGroup>
+
+  <!-- A screen saver is an .exe with a .scr extension. Make one after every build and publish. -->
+  <Target Name="CopyExeToScr" AfterTargets="Build" Condition="Exists('$(OutDir)$(AssemblyName).exe')">
+    <Copy SourceFiles="$(OutDir)$(AssemblyName).exe" DestinationFiles="$(OutDir)$(AssemblyName).scr" SkipUnchangedFiles="true" />
+  </Target>
+  <Target Name="CopyPublishedExeToScr" AfterTargets="Publish" Condition="Exists('$(PublishDir)$(AssemblyName).exe')">
+    <Copy SourceFiles="$(PublishDir)$(AssemblyName).exe" DestinationFiles="$(PublishDir)$(AssemblyName).scr" />
+  </Target>
+
+</Project>

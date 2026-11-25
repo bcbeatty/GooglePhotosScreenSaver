@@ -14,8 +14,15 @@ jobs:
           dotnet-version: 8.0.x
       - run: dotnet build PhotoWallpaper.sln -c Release
       - run: dotnet test PhotoWallpaper.sln -c Release --no-build
-      - run: dotnet publish src/PhotoWallpaper -c Release -r win-x64 --self-contained false -o publish
+      - name: Publish wallpaper app
+        run: dotnet publish src/PhotoWallpaper -c Release -r win-x64 --self-contained false -o publish/wallpaper
+      - name: Publish screen saver (single .scr file)
+        run: dotnet publish src/PhotoWallpaper.ScreenSaver -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish/screensaver
       - uses: actions/upload-artifact@v4
         with:
           name: PhotoWallpaper-win-x64
-          path: publish
+          path: publish/wallpaper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoScreenSaver-win-x64
+          path: publish/screensaver/PhotoScreenSaver.scr

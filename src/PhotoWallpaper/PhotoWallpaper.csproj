@@ -16,6 +16,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\PhotoWallpaper.Core\PhotoWallpaper.Core.csproj" />
+    <ProjectReference Include="..\PhotoWallpaper.Windows\PhotoWallpaper.Windows.csproj" />
   </ItemGroup>
 
 </Project>

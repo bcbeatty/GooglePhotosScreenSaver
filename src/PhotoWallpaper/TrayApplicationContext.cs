@@ -17,6 +17,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _rescanItem;
     private readonly ToolStripMenuItem _openCurrentItem;
     private readonly CancellationTokenSource _shutdown = new();
+    private readonly SynchronizationContext _ui;
+    private readonly FileSystemWatcher? _settingsWatcher;
+    private readonly Timer _settingsChangedDebounce = new() { Interval = 750 };
+
+    /// <summary>The photo on each monitor, left to right. One entry when the same photo is on all monitors.</summary>
+    private IReadOnlyList<string> _currentPhotos = Array.Empty<string>();
     private SettingsForm? _settingsForm;
     private bool _paused;
     private bool _scanning;
@@ -30,7 +36,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _pauseItem = new ToolStripMenuItem("Pause", null, (_, _) => TogglePause());
         _rescanItem = new ToolStripMenuItem("Rescan folders", null, async (_, _) => await RescanAsync(showResult: true));
-        _openCurrentItem = new ToolStripMenuItem("Show current photo in folder", null, (_, _) => RevealCurrent());
+        _openCurrentItem = new ToolStripMenuItem("Show current photo in folder");
 
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem("Next wallpaper", null, (_, _) => ShowNextWallpaper(restartTimer: true)));
@@ -40,7 +46,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Settings...", null, (_, _) => ShowSettings()) { Font = new Font(menu.Font, FontStyle.Bold) });
         menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => ExitThread()));
-        menu.Opening += (_, _) => _openCurrentItem.Enabled = _services.Planner.Current != null;
+        menu.Opening += (_, _) => BuildCurrentPhotosMenu();
 
         _icon = new NotifyIcon
         {
@@ -53,6 +59,30 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         _rotationTimer.Tick += (_, _) => ShowNextWallpaper(restartTimer: false);
         _rescanTimer.Tick += async (_, _) => await RescanAsync(showResult: false);
+
+        // The screen saver's settings dialog edits the same folder list; pick up its changes.
+        _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
+        _settingsChangedDebounce.Tick += (_, _) =>
+        {
+            _settingsChangedDebounce.Stop();
+            if (_services.ReloadSettings()) ApplySettings(showResult: false);
+        };
+        try
+        {
+            _settingsWatcher = new FileSystemWatcher(_services.Paths.DataDirectory, Path.GetFileName(_services.Store.FilePath))
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.Size,
+            };
+            FileSystemEventHandler onChange = (_, _) => _ui.Post(_ => RestartDebounce(), null);
+            _settingsWatcher.Changed += onChange;
+            _settingsWatcher.Created += onChange;
+            _settingsWatcher.Renamed += (_, _) => _ui.Post(_ => RestartDebounce(), null);
+            _settingsWatcher.EnableRaisingEvents = true;
+        }
+        catch (Exception ex) when (ex is IOException or ArgumentException)
+        {
+            Debug.WriteLine($"Cannot watch settings file: {ex.Message}");
+        }
 
         _ = StartAsync();
     }
@@ -69,12 +99,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    /// <summary>Called after settings change: re-applies timers and rescans the folders.</summary>
-    public void OnSettingsSaved()
+    /// <summary>Called after the settings window saves: re-applies timers and rescans the folders.</summary>
+    public void OnSettingsSaved() => ApplySettings(showResult: true);
+
+    private void ApplySettings(bool showResult)
     {
         StartupRegistration.Apply(_services.Settings.StartWithWindows);
         ApplySchedule();
-        _ = RescanAsync(showResult: true);
+        _ = RescanAsync(showResult);
+    }
+
+    private void RestartDebounce()
+    {
+        _settingsChangedDebounce.Stop();
+        _settingsChangedDebounce.Start();
     }
 
     private void ApplySchedule()
@@ -152,14 +190,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    /// <summary>Hands a new photo set to the rotation, changing the wallpaper if the current one is gone.</summary>
+    /// <summary>Hands a new photo set to the rotation, changing the wallpaper if a current photo is gone.</summary>
     private void UsePhotos(IReadOnlyList<string> files)
     {
         var hadPhotos = _services.Planner.Count > 0;
         _services.Planner.SetFiles(files, _services.Settings.Shuffle);
 
-        var current = _services.Planner.Current;
-        if (!hadPhotos || current == null || !File.Exists(current) || !files.Contains(current, StringComparer.OrdinalIgnoreCase))
+        var available = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
+        if (!hadPhotos || _currentPhotos.Count == 0 || _currentPhotos.Any(p => !available.Contains(p) || !File.Exists(p)))
         {
             ShowNextWallpaper(restartTimer: true);
         }
@@ -213,26 +251,48 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _rotationTimer.Start();
         }
 
-        // Skip files that were deleted or can't be used since the last scan, rather than failing.
-        for (var attempt = 0; attempt < Math.Max(1, _services.Planner.Count); attempt++)
-        {
-            var next = _services.Planner.Next();
-            if (next == null) break;
-            if (!File.Exists(next)) continue;
+        // Monitors can be plugged in or out at any time, so look them up on every change.
+        var style = _services.Settings.WallpaperStyle;
+        var monitors = WallpaperSetter.GetMonitors();
+        var needed = style == Core.Settings.WallpaperStyle.Span || monitors.Count <= 1 ? 1 : monitors.Count;
 
+        var photos = PickExistingPhotos(needed);
+        if (photos.Count > 0)
+        {
             try
             {
-                WallpaperSetter.Apply(next, _services.Settings.WallpaperStyle);
-                UpdateTooltip();
-                return;
+                WallpaperSetter.Apply(photos, style, monitors);
+                _currentPhotos = photos;
             }
             catch (Exception ex)
             {
-                Debug.WriteLine($"Failed to set wallpaper '{next}': {ex}");
+                Debug.WriteLine($"Failed to set wallpaper: {ex}");
             }
         }
 
         UpdateTooltip();
+    }
+
+    /// <summary>
+    /// Picks one different photo per monitor, skipping files deleted since the last scan.
+    /// </summary>
+    private List<string> PickExistingPhotos(int count)
+    {
+        var photos = new List<string>();
+        var canBeDistinct = _services.Planner.Count >= count;
+        for (var attempt = 0; attempt < 5 && photos.Count < count; attempt++)
+        {
+            var batch = _services.Planner.NextBatch(count - photos.Count);
+            if (batch.Count == 0) break;
+            foreach (var photo in batch)
+            {
+                if (!File.Exists(photo)) continue;
+                if (canBeDistinct && photos.Contains(photo, StringComparer.OrdinalIgnoreCase)) continue;
+                photos.Add(photo);
+            }
+        }
+
+        return photos;
     }
 
     private void TogglePause()
@@ -244,11 +304,25 @@ internal sealed class TrayApplicationContext : ApplicationContext
         UpdateTooltip();
     }
 
-    private void RevealCurrent()
+    /// <summary>Lists the photo on each monitor so it can be found in Explorer.</summary>
+    private void BuildCurrentPhotosMenu()
     {
-        var current = _services.Planner.Current;
-        if (current == null || !File.Exists(current)) return;
-        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{current}\"") { UseShellExecute = true });
+        _openCurrentItem.DropDownItems.Clear();
+        var photos = _currentPhotos.Where(File.Exists).ToList();
+        _openCurrentItem.Enabled = photos.Count > 0;
+        _openCurrentItem.Text = photos.Count > 1 ? "Show current photos in folder" : "Show current photo in folder";
+        for (var i = 0; i < photos.Count; i++)
+        {
+            var photo = photos[i];
+            var label = photos.Count > 1 ? $"Monitor {i + 1}: {Path.GetFileName(photo)}" : Path.GetFileName(photo);
+            _openCurrentItem.DropDownItems.Add(label, null, (_, _) => Reveal(photo));
+        }
+    }
+
+    private static void Reveal(string path)
+    {
+        if (!File.Exists(path)) return;
+        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
     }
 
     private void ShowSettings()
@@ -296,6 +370,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _shutdown.Cancel();
         _rotationTimer.Stop();
         _rescanTimer.Stop();
+        _settingsChangedDebounce.Stop();
+        if (_settingsWatcher != null) _settingsWatcher.EnableRaisingEvents = false;
         _settingsForm?.Close();
         _icon.Visible = false;
         base.ExitThreadCore();
@@ -308,6 +384,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _icon.Dispose();
             _rotationTimer.Dispose();
             _rescanTimer.Dispose();
+            _settingsChangedDebounce.Dispose();
+            _settingsWatcher?.Dispose();
             _shutdown.Dispose();
         }
 

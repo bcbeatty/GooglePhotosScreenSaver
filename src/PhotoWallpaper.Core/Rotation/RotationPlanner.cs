@@ -42,6 +42,33 @@ public sealed class RotationPlanner
         return Current;
     }
 
+    /// <summary>
+    /// Picks one photo per monitor. The photos are all different whenever there are at least
+    /// <paramref name="count"/> photos; with fewer photos than monitors some must repeat.
+    /// </summary>
+    public IReadOnlyList<string> NextBatch(int count)
+    {
+        var batch = new List<string>(Math.Max(0, count));
+        if (count <= 0 || _files.Count == 0) return batch;
+
+        if (_files.Count < count)
+        {
+            for (var i = 0; i < count; i++) batch.Add(Next()!);
+            return batch;
+        }
+
+        // Skipping a duplicate just moves on in the cycle; within two cycles every photo has come up,
+        // so this always finds enough distinct ones.
+        var attempts = 0;
+        while (batch.Count < count && attempts++ < _files.Count * 2 + count)
+        {
+            var next = Next()!;
+            if (!batch.Contains(next, StringComparer.OrdinalIgnoreCase)) batch.Add(next);
+        }
+
+        return batch;
+    }
+
     private string NextSequential()
     {
         _sequentialIndex = (_sequentialIndex + 1) % _files.Count;
