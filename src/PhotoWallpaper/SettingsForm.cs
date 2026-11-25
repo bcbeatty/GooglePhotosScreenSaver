@@ -21,6 +21,8 @@ internal sealed class SettingsForm : Form
     private readonly CheckBox _shuffle = new() { Text = "Shuffle", AutoSize = true };
     private readonly CheckBox _startWithWindows = new() { Text = "Start with Windows", AutoSize = true };
     private readonly NumericUpDown _rescanMinutes = new() { Minimum = 0, Maximum = 10_080, Width = 80 };
+    private readonly CheckBox _convertHeic = new() { Text = "Convert HEIC photos to JPG (saved next to the original, only if no JPG of the same name exists)", AutoSize = true };
+    private readonly NumericUpDown _heicQuality = new() { Minimum = 1, Maximum = 100, Width = 80 };
 
     public SettingsForm(AppServices services, Action onSaved)
     {
@@ -29,8 +31,8 @@ internal sealed class SettingsForm : Form
 
         Text = "Photo Wallpaper - Settings";
         StartPosition = FormStartPosition.CenterScreen;
-        MinimumSize = new Size(600, 500);
-        Size = new Size(660, 540);
+        MinimumSize = new Size(640, 560);
+        Size = new Size(700, 600);
         Icon = SystemIcons.Application;
         Padding = new Padding(10);
 
@@ -75,13 +77,21 @@ internal sealed class SettingsForm : Form
         options.Controls.Add(_shuffle);
         options.Controls.Add(_startWithWindows);
         rotationGrid.Controls.Add(options, 1, 3);
-        rotationGrid.Controls.Add(new Label
+        rotationGrid.Controls.Add(new Label { Text = "HEIC photos:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 4);
+        rotationGrid.Controls.Add(_convertHeic, 1, 4);
+        var qualityRow = new FlowLayoutPanel { AutoSize = true, Margin = Padding.Empty };
+        qualityRow.Controls.Add(_heicQuality);
+        qualityRow.Controls.Add(new Label { Text = "(1-100, higher is better quality and larger files)", AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 6, 0, 0) });
+        rotationGrid.Controls.Add(new Label { Text = "JPG quality:", AutoSize = true, Anchor = AnchorStyles.Left }, 0, 5);
+        rotationGrid.Controls.Add(qualityRow, 1, 5);
+        var settingsFile = new Label
         {
             AutoSize = true,
             ForeColor = SystemColors.GrayText,
             Text = "Settings file: " + _services.Paths.SettingsFile,
-        }, 0, 4);
-        rotationGrid.SetColumnSpan(rotationGrid.GetControlFromPosition(0, 4)!, 2);
+        };
+        rotationGrid.Controls.Add(settingsFile, 0, 6);
+        rotationGrid.SetColumnSpan(settingsFile, 2);
         rotation.Controls.Add(rotationGrid);
 
         // Dialog buttons
@@ -113,6 +123,8 @@ internal sealed class SettingsForm : Form
         _shuffle.Checked = s.Shuffle;
         _startWithWindows.Checked = s.StartWithWindows;
         _rescanMinutes.Value = Math.Clamp(s.RescanMinutes, 0, (int)_rescanMinutes.Maximum);
+        _convertHeic.Checked = s.ConvertHeicToJpg;
+        _heicQuality.Value = Math.Clamp(s.HeicJpegQuality, 1, 100);
         UpdateButtons();
     }
 
@@ -122,6 +134,7 @@ internal sealed class SettingsForm : Form
         _removeFolder.Click += (_, _) => RemoveFolder();
         _countPhotos.Click += async (_, _) => await CountPhotosAsync();
         _folders.SelectedIndexChanged += (_, _) => UpdateButtons();
+        _convertHeic.CheckedChanged += (_, _) => UpdateButtons();
         _folders.KeyDown += (_, e) =>
         {
             if (e.KeyCode == Keys.Delete) RemoveFolder();
@@ -163,12 +176,14 @@ internal sealed class SettingsForm : Form
     private async Task CountPhotosAsync()
     {
         var folders = _folders.Items.Cast<string>().ToList();
+        var findHeic = _convertHeic.Checked;
         _countPhotos.Enabled = false;
         SetStatus("Counting photos...");
         try
         {
-            var result = await Task.Run(() => PhotoScanner.Scan(folders));
+            var result = await Task.Run(() => PhotoScanner.Scan(folders, findHeic));
             var text = $"{result.Files.Count} photo(s) found.";
+            if (result.HeicWithoutJpg.Count > 0) text += $" {result.HeicWithoutJpg.Count} HEIC photo(s) will be converted to JPG after Save.";
             if (result.MissingFolders.Count > 0) text += " Not found or unreadable: " + string.Join(", ", result.MissingFolders);
             SetStatus(text);
         }
@@ -193,6 +208,8 @@ internal sealed class SettingsForm : Form
             StartWithWindows = _startWithWindows.Checked,
             RescanMinutes = (int)_rescanMinutes.Value,
             Folders = _folders.Items.Cast<string>().ToList(),
+            ConvertHeicToJpg = _convertHeic.Checked,
+            HeicJpegQuality = (int)_heicQuality.Value,
         };
 
         _services.SaveSettings(settings);
@@ -211,6 +228,7 @@ internal sealed class SettingsForm : Form
     {
         _removeFolder.Enabled = _folders.SelectedIndex >= 0;
         _countPhotos.Enabled = _folders.Items.Count > 0;
+        _heicQuality.Enabled = _convertHeic.Checked;
     }
 
     private void SetStatus(string text)

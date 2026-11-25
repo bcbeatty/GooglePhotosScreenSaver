@@ -49,6 +49,15 @@ public sealed class AppSettings
     /// <summary>Minutes between automatic rescans of the folders for added or removed photos. 0 disables it.</summary>
     public int RescanMinutes { get; set; } = 60;
 
+    /// <summary>
+    /// When true, a HEIC/HEIF photo with no JPG of the same name in its folder is converted to a JPG
+    /// next to the original after each scan, so it can be used as a wallpaper.
+    /// </summary>
+    public bool ConvertHeicToJpg { get; set; }
+
+    /// <summary>JPEG quality (1-100) for converted HEIC photos.</summary>
+    public int HeicJpegQuality { get; set; } = 90;
+
     /// <summary>The configured interval, clamped to the supported range.</summary>
     [JsonIgnore]
     public TimeSpan Interval => ToInterval(IntervalValue, IntervalUnit);

@@ -11,6 +11,7 @@
 - Rescans the folders every N minutes, so photos you add or delete are picked up automatically.
 - Tray menu: **Next wallpaper**, **Pause/Resume**, **Rescan folders**, **Show current photo in folder**, **Settings**, **Exit**.
 - Optional **Start with Windows**.
+- Optional **HEIC to JPG conversion** for iPhone photos (see below).
 
 Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`, `.tif`, `.tiff`. Hidden and system files and folders are skipped, as are folders you don't have permission to read.
 
@@ -43,7 +44,9 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
   "wallpaperStyle": "Fill",
   "shuffle": true,
   "startWithWindows": false,
-  "rescanMinutes": 60
+  "rescanMinutes": 60,
+  "convertHeicToJpg": false,
+  "heicJpegQuality": 90
 }
 ```
 
@@ -55,13 +58,31 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
 | `shuffle` | `true` for random order, `false` for alphabetical by path. |
 | `startWithWindows` | Adds the app to your Windows startup list. |
 | `rescanMinutes` | How often to rescan the folders for changes. `0` turns it off (use **Rescan folders** instead). |
+| `convertHeicToJpg` | `true` to convert HEIC/HEIF photos that have no JPG of the same name. Off by default because it writes new files into your photo folders. |
+| `heicJpegQuality` | JPEG quality for converted photos, `1`-`100`. |
 
 Backslashes in JSON paths must be doubled (`\\`).
+
+## HEIC photos
+
+Windows can't use HEIC/HEIF files (the iPhone's default format) as wallpaper. With **Convert HEIC photos to JPG** turned on (`convertHeicToJpg`), each scan:
+
+1. Finds every `.heic` / `.heif` file in the folders and their subfolders.
+2. Checks whether a `.jpg` or `.jpeg` with the same name exists in the same folder, e.g. `IMG_0001.HEIC` → `IMG_0001.jpg`.
+3. When the scan finishes, converts each HEIC that has no JPG into `IMG_0001.jpg` **next to the original**, and adds the new JPGs to the rotation.
+
+Details:
+
+- The original HEIC is never changed or deleted, and an existing JPG is never overwritten.
+- Converted files keep the HEIC's modified date, so photo tools still sort them correctly.
+- Conversion uses [Magick.NET](https://github.com/dlemstra/Magick.NET) (ImageMagick with libheif built in), so you don't need Microsoft's "HEIF Image Extensions" installed.
+- You need write access to the photo folders. A file that fails to convert is reported once and isn't retried until it changes.
+- While conversion runs, the tray tooltip shows progress (`converting HEIC 12/40`). After the first run only new photos are converted.
 
 ## Project layout
 
 ```
-src/PhotoWallpaper.Core     Cross-platform logic: settings, folder scanning, rotation order
+src/PhotoWallpaper.Core     Cross-platform logic: settings, folder scanning, HEIC conversion, rotation order
 src/PhotoWallpaper          WinForms tray app: settings UI, timers, wallpaper (SystemParametersInfo)
 tests/PhotoWallpaper.Tests  xUnit tests for the core (run on any OS: dotnet test)
 ```

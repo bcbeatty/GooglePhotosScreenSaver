@@ -1,3 +1,4 @@
+using PhotoWallpaper.Core.Conversion;
 using PhotoWallpaper.Core.Rotation;
 using PhotoWallpaper.Core.Settings;
 
@@ -22,6 +23,8 @@ internal sealed class AppServices
     public AppSettings Settings { get; private set; }
 
     public RotationPlanner Planner { get; } = new();
+
+    public HeicConverter HeicConverter { get; } = new(new MagickImageConverter());
 
     public void SaveSettings(AppSettings settings)
     {

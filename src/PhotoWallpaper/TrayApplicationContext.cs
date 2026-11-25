@@ -21,6 +21,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private bool _paused;
     private bool _scanning;
     private bool _rescanQueued;
+    private string? _conversionStatus;
     private IReadOnlyList<string> _missingFolders = Array.Empty<string>();
 
     public TrayApplicationContext(AppServices services)
@@ -112,21 +113,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
             {
                 _rescanQueued = false;
                 var settings = _services.Settings;
-                var result = await Task.Run(() => PhotoScanner.Scan(settings.Folders, _shutdown.Token), _shutdown.Token);
+                var result = await Task.Run(
+                    () => PhotoScanner.Scan(settings.Folders, settings.ConvertHeicToJpg, _shutdown.Token), _shutdown.Token);
 
                 _missingFolders = result.MissingFolders;
-                var hadPhotos = _services.Planner.Count > 0;
-                _services.Planner.SetFiles(result.Files, _services.Settings.Shuffle);
+                UsePhotos(result.Files);
 
-                var current = _services.Planner.Current;
-                if (!hadPhotos || current == null || !File.Exists(current) || !result.Files.Contains(current, StringComparer.OrdinalIgnoreCase))
+                // At the end of the scan, convert HEIC photos that have no JPG yet, then add the new JPGs.
+                var converted = 0;
+                if (settings.ConvertHeicToJpg && result.HeicWithoutJpg.Count > 0)
                 {
-                    ShowNextWallpaper(restartTimer: true);
+                    converted = await ConvertHeicAsync(result.HeicWithoutJpg, result.Files, settings.HeicJpegQuality);
                 }
 
                 if (showResult && !_rescanQueued)
                 {
-                    var text = $"Found {result.Files.Count} photo(s) in {settings.Folders.Count} folder(s).";
+                    var text = $"Found {result.Files.Count + converted} photo(s) in {settings.Folders.Count} folder(s).";
+                    if (converted > 0) text += $" Converted {converted} HEIC photo(s) to JPG.";
                     if (result.MissingFolders.Count > 0) text += $" Not found: {string.Join(", ", result.MissingFolders)}";
                     Notify("Photo Wallpaper", text, result.MissingFolders.Count > 0 ? ToolTipIcon.Warning : ToolTipIcon.Info);
                 }
@@ -145,6 +148,59 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             _scanning = false;
             _rescanItem.Enabled = true;
+            UpdateTooltip();
+        }
+    }
+
+    /// <summary>Hands a new photo set to the rotation, changing the wallpaper if the current one is gone.</summary>
+    private void UsePhotos(IReadOnlyList<string> files)
+    {
+        var hadPhotos = _services.Planner.Count > 0;
+        _services.Planner.SetFiles(files, _services.Settings.Shuffle);
+
+        var current = _services.Planner.Current;
+        if (!hadPhotos || current == null || !File.Exists(current) || !files.Contains(current, StringComparer.OrdinalIgnoreCase))
+        {
+            ShowNextWallpaper(restartTimer: true);
+        }
+    }
+
+    /// <summary>Converts HEIC photos on a background thread and adds the resulting JPGs to the rotation.</summary>
+    /// <returns>How many JPGs were added.</returns>
+    private async Task<int> ConvertHeicAsync(IReadOnlyList<string> heicFiles, IReadOnlyList<string> scannedFiles, int quality)
+    {
+        var progress = new Progress<(int Done, int Total)>(p =>
+        {
+            _conversionStatus = $"converting HEIC {p.Done}/{p.Total}";
+            UpdateTooltip();
+        });
+
+        try
+        {
+            var conversion = await Task.Run(
+                () => _services.HeicConverter.Convert(heicFiles, quality, progress, _shutdown.Token), _shutdown.Token);
+
+            if (conversion.Failed.Count > 0)
+            {
+                foreach (var (path, error) in conversion.Failed) Debug.WriteLine($"HEIC conversion failed for '{path}': {error}");
+                var first = conversion.Failed[0];
+                Notify(
+                    "Some HEIC photos could not be converted",
+                    $"{conversion.Failed.Count} failed, e.g. {Path.GetFileName(first.Path)}: {first.Error}",
+                    ToolTipIcon.Warning);
+            }
+
+            var newFiles = conversion.Created.Except(scannedFiles, StringComparer.OrdinalIgnoreCase).ToList();
+            if (newFiles.Count > 0)
+            {
+                UsePhotos(scannedFiles.Concat(newFiles).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList());
+            }
+
+            return newFiles.Count;
+        }
+        finally
+        {
+            _conversionStatus = null;
             UpdateTooltip();
         }
     }
@@ -218,6 +274,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             : count == 0
                 ? "Photo Wallpaper - no photos found"
                 : $"Photo Wallpaper - {count} photos, {state}";
+        if (_conversionStatus != null) text += $" ({_conversionStatus})";
         if (_missingFolders.Count > 0) text += $" ({_missingFolders.Count} folder(s) missing)";
 
         // NotifyIcon.Text is limited to 127 characters.
