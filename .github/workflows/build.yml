@@ -12,10 +12,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
-      - run: dotnet build GooglePhotosScreenSaver.sln -c Release
-      - run: dotnet test GooglePhotosScreenSaver.sln -c Release --no-build
-      - run: dotnet publish src/GooglePhotosWallpaper -c Release -r win-x64 --self-contained false -o publish
+      - run: dotnet build PhotoWallpaper.sln -c Release
+      - run: dotnet test PhotoWallpaper.sln -c Release --no-build
+      - run: dotnet publish src/PhotoWallpaper -c Release -r win-x64 --self-contained false -o publish
       - uses: actions/upload-artifact@v4
         with:
-          name: GooglePhotosWallpaper-win-x64
+          name: PhotoWallpaper-win-x64
           path: publish
