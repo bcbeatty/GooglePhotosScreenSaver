@@ -47,12 +47,19 @@ public static class JsonFileStore
         var directory = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(directory)) Directory.CreateDirectory(directory);
 
-        var temp = path + ".tmp";
-        using (var stream = File.Create(temp))
+        var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
         {
-            JsonSerializer.Serialize(stream, value, Options);
-        }
+            using (var stream = File.Create(temp))
+            {
+                JsonSerializer.Serialize(stream, value, Options);
+            }
 
-        File.Move(temp, path, overwrite: true);
+            File.Move(temp, path, overwrite: true);
+        }
+        finally
+        {
+            if (File.Exists(temp)) File.Delete(temp);
+        }
     }
 }

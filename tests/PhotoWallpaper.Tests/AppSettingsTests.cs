@@ -57,6 +57,37 @@ public class AppSettingsTests
     }
 
     [Fact]
+    public async Task Load_waits_while_another_process_holds_the_settings_lock()
+    {
+        using var dir = new TempDir();
+        var store = new SettingsStore(new AppPaths(dir.Path));
+        store.Save(new AppSettings { IntervalValue = 7 });
+
+        // Stand in for another process mid-update: hold the same named mutex on another thread.
+        using var holding = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holder = new Thread(() =>
+        {
+            using var mutex = new Mutex(false, @"Global\" + SettingsStore.MutexNameFor(store.FilePath));
+            mutex.WaitOne();
+            holding.Set();
+            release.Wait();
+            mutex.ReleaseMutex();
+        });
+        holder.Start();
+        holding.Wait();
+
+        var load = Task.Run(store.Load);
+        await Task.Delay(300);
+        Assert.False(load.IsCompleted, "Load should block while the lock is held.");
+
+        release.Set();
+        var loaded = await load.WaitAsync(TimeSpan.FromSeconds(5));
+        Assert.Equal(7, loaded.IntervalValue);
+        holder.Join();
+    }
+
+    [Fact]
     public void Hand_edited_settings_file_is_read()
     {
         using var dir = new TempDir();
