@@ -74,18 +74,23 @@ public sealed class AppSettings
     [JsonIgnore]
     public TimeSpan Interval => ToInterval(IntervalValue, IntervalUnit);
 
-    public static TimeSpan ToInterval(int value, IntervalUnit unit)
+    /// <summary>The interval as entered, before clamping (values below 1 count as 1).</summary>
+    public static TimeSpan ToIntervalUnclamped(int value, IntervalUnit unit)
     {
         var safeValue = Math.Max(1, value);
-        var span = unit switch
+        return unit switch
         {
             IntervalUnit.Seconds => TimeSpan.FromSeconds(safeValue),
             IntervalUnit.Minutes => TimeSpan.FromMinutes(safeValue),
             IntervalUnit.Hours => TimeSpan.FromHours(safeValue),
-            IntervalUnit.Days => TimeSpan.FromDays(safeValue),
+            IntervalUnit.Days => TimeSpan.FromDays(Math.Min(safeValue, 10_000)),
             _ => TimeSpan.FromMinutes(safeValue),
         };
+    }
 
+    public static TimeSpan ToInterval(int value, IntervalUnit unit)
+    {
+        var span = ToIntervalUnclamped(value, unit);
         if (span < MinimumInterval) return MinimumInterval;
         if (span > MaximumInterval) return MaximumInterval;
         return span;

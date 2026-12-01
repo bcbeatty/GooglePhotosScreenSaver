@@ -5,7 +5,7 @@ Two Windows apps, written in C#, that show photos from the same list of local fo
 - **Photo Wallpaper**: a tray app that changes the desktop background on an interval you choose.
 - **Photo Screen Saver**: a Windows screen saver (`PhotoScreenSaver.scr`) with its own speed setting.
 
-Both are **multi-monitor aware: each monitor shows a different photo.**
+Both are **multi-monitor aware: each monitor shows a different photo.** One settings window (**Photo Wallpaper Settings**) edits the configuration for both.
 
 ## Wallpaper features
 
@@ -33,6 +33,30 @@ Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`,
 - Works in the small preview in Windows' Screen Saver Settings, and its **Settings...** button opens the screen saver's options.
 - Closes on any key press, click, or mouse movement of more than a few pixels.
 
+## Settings window
+
+All settings are edited in one window with four pages:
+
+| Page | What you set |
+|---|---|
+| **Photo folders** | The shared folder list (subfolders included). Add, remove, and count the photos. Missing folders are marked *(not found)*. |
+| **Wallpaper** | Change interval, picture position, rescan interval, shuffle, Start with Windows |
+| **HEIC photos** | Convert HEIC to JPG on or off, and the JPG quality |
+| **Screen saver** | Seconds per photo, Fit/Fill, shuffle, file-name caption, a **Preview** button, and a link to Windows Screen Saver Settings |
+
+You can open it in three ways:
+
+- **`PhotoWallpaperSettings.exe`**, the standalone settings app. It works whether or not the wallpaper app is running. You can open a specific page with `PhotoWallpaperSettings.exe screensaver` (or `folders`, `wallpaper`, `heic`).
+- **Settings...** in the wallpaper app's tray menu, or double-click the tray icon.
+- **Settings...** for PhotoScreenSaver in Windows Screen Saver Settings. This opens on the Screen saver page.
+
+How saving works:
+
+- **Apply** saves and keeps the window open. **OK** saves and closes. Closing with unsaved changes asks whether to save them.
+- Problems such as a missing folder or an out-of-range interval are shown as you edit, and you're asked to confirm before saving.
+- Only the settings you changed are written. If another app changed a different setting in the meantime, that change is kept.
+- A running wallpaper app picks up saved changes straight away. **Settings file: ...** at the bottom of the window shows `settings.json` in Explorer.
+
 ## Build and run
 
 Requires Windows 10/11 and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
@@ -40,9 +64,13 @@ Requires Windows 10/11 and the [.NET 8 SDK](https://dotnet.microsoft.com/downloa
 ```powershell
 dotnet build -c Release
 dotnet run --project src/PhotoWallpaper
+dotnet run --project src/PhotoWallpaper.Settings   # settings window only
 # or produce a folder you can copy anywhere:
 dotnet publish src/PhotoWallpaper -c Release -r win-x64 --self-contained false -o publish
+dotnet publish src/PhotoWallpaper.Settings -c Release -r win-x64 --self-contained false -o publish
 ```
+
+Publish both into the same folder. The settings app then finds `PhotoWallpaper.exe` next to it and can set it to start with Windows.
 
 ### Install the screen saver
 
@@ -58,7 +86,7 @@ The app starts in the notification area. On first run it uses your **Pictures** 
 
 ## Configuration
 
-Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit them in the Settings window, or edit the file directly while the app is closed:
+Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit them in the settings window (above) or directly in the file. A running wallpaper app notices when the file is saved.
 
 ```json
 {
@@ -124,7 +152,8 @@ Details:
 ```
 src/PhotoWallpaper.Core         Cross-platform logic: settings, folder scanning, HEIC conversion,
                                 rotation order (one distinct photo per monitor), screen saver arguments
-src/PhotoWallpaper.Windows      Shared WinForms pieces (the folder list editor)
+src/PhotoWallpaper.Windows      Shared WinForms pieces: the settings window, the folder list editor, startup registration
+src/PhotoWallpaper.Settings     Standalone settings app (PhotoWallpaperSettings.exe)
 src/PhotoWallpaper              Wallpaper tray app: settings UI, timers, per-monitor wallpaper (IDesktopWallpaper)
 src/PhotoWallpaper.ScreenSaver  Screen saver: /s, /p and /c modes, one window per monitor
 tests/PhotoWallpaper.Tests  xUnit tests for the core (run on any OS: dotnet test)

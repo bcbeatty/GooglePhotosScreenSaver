@@ -38,16 +38,21 @@ public sealed class FolderListEditor : UserControl
         UpdateButtons();
     }
 
-    /// <summary>When it returns true, "Count photos" also counts HEIC photos waiting to be converted.</summary>
+    /// <summary>Raised when a folder is added or removed.</summary>
+    public event EventHandler? FoldersChanged;
+
+    /// <summary>When it returns true, "Count photos" also counts HEIC photos that have no JPG.</summary>
     public Func<bool>? IncludeHeicInCount { get; set; }
 
     public IReadOnlyList<string> Folders
     {
-        get => _folders.Items.Cast<string>().ToList();
+        get => _folders.Items.Cast<FolderItem>().Select(f => f.Path).ToList();
         set
         {
+            _folders.BeginUpdate();
             _folders.Items.Clear();
-            foreach (var folder in value) _folders.Items.Add(folder);
+            foreach (var folder in value) _folders.Items.Add(new FolderItem(folder));
+            _folders.EndUpdate();
             UpdateButtons();
         }
     }
@@ -74,10 +79,12 @@ public sealed class FolderListEditor : UserControl
             return;
         }
 
-        _folders.Items.Add(path);
-        _folders.SelectedItem = path;
+        var item = new FolderItem(path);
+        _folders.Items.Add(item);
+        _folders.SelectedItem = item;
         SetStatus("Folder added. Save to use it.");
         UpdateButtons();
+        FoldersChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private void RemoveFolder()
@@ -88,6 +95,7 @@ public sealed class FolderListEditor : UserControl
         if (_folders.Items.Count > 0) _folders.SelectedIndex = Math.Min(index, _folders.Items.Count - 1);
         SetStatus("Folder removed. Save to apply.");
         UpdateButtons();
+        FoldersChanged?.Invoke(this, EventArgs.Empty);
     }
 
     private async Task CountAsync()
@@ -112,6 +120,17 @@ public sealed class FolderListEditor : UserControl
         {
             if (!IsDisposed) UpdateButtons();
         }
+    }
+
+    /// <summary>A list entry; folders that don't exist are marked so they're easy to spot.</summary>
+    private sealed class FolderItem
+    {
+        public FolderItem(string path) => Path = path;
+
+        public string Path { get; }
+
+        public override string ToString() =>
+            Directory.Exists(Environment.ExpandEnvironmentVariables(Path)) ? Path : $"{Path}    (not found)";
     }
 
     private void UpdateButtons()

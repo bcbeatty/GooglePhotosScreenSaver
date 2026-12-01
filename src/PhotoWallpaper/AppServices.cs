@@ -27,12 +27,6 @@ internal sealed class AppServices
 
     public HeicConverter HeicConverter { get; } = new(new MagickImageConverter());
 
-    /// <summary>
-    /// Changes settings on disk without touching sections this app doesn't own
-    /// (the screen saver keeps its options in the same file).
-    /// </summary>
-    public void UpdateSettings(Action<AppSettings> change) => Settings = Store.Update(change);
-
     /// <summary>Re-reads the settings file. Returns true if anything changed.</summary>
     public bool ReloadSettings()
     {

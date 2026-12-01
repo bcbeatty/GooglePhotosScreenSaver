@@ -1,5 +1,6 @@
 using PhotoWallpaper.Core.ScreenSaver;
 using PhotoWallpaper.Core.Settings;
+using PhotoWallpaper.Windows;
 
 namespace PhotoWallpaper.ScreenSaver;
 
@@ -20,7 +21,8 @@ internal static class Program
         switch (arguments.Mode)
         {
             case ScreenSaverMode.Configure:
-                using (var form = new ScreenSaverSettingsForm(store))
+                // The same settings window as the wallpaper app, opened on the screen saver page.
+                using (var form = new SettingsEditorForm(store, SettingsPage.ScreenSaver, wallpaperExePath: StartupRegistration.FindWallpaperExeNextToThisApp()))
                 {
                     if (arguments.WindowHandle != IntPtr.Zero && NativeMethods.IsWindow(arguments.WindowHandle))
                     {

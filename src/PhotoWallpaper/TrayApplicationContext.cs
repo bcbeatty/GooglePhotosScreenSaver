@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PhotoWallpaper.Core.Scanning;
+using PhotoWallpaper.Windows;
 using Timer = System.Windows.Forms.Timer;
 
 namespace PhotoWallpaper;
@@ -23,7 +24,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     /// <summary>The photo on each monitor, left to right. One entry when the same photo is on all monitors.</summary>
     private IReadOnlyList<string> _currentPhotos = Array.Empty<string>();
-    private SettingsForm? _settingsForm;
+    private SettingsEditorForm? _settingsForm;
     private bool _paused;
     private bool _scanning;
     private bool _rescanQueued;
@@ -104,7 +105,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void ApplySettings(bool showResult)
     {
-        StartupRegistration.Apply(_services.Settings.StartWithWindows);
+        StartupRegistration.Apply(_services.Settings.StartWithWindows, Environment.ProcessPath ?? Application.ExecutablePath);
         ApplySchedule();
         _ = RescanAsync(showResult);
     }
@@ -333,7 +334,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
             return;
         }
 
-        _settingsForm = new SettingsForm(_services, OnSettingsSaved);
+        // The window saves to the shared file; the file watcher would notice too, but reacting
+        // straight away makes Save feel immediate (and shows the "found N photos" balloon).
+        _settingsForm = new SettingsEditorForm(
+            _services.Store,
+            _services.Planner.Count == 0 ? SettingsPage.Folders : SettingsPage.Wallpaper,
+            onSaved: _ =>
+            {
+                _services.ReloadSettings();
+                OnSettingsSaved();
+            },
+            wallpaperExePath: Environment.ProcessPath ?? Application.ExecutablePath);
         _settingsForm.FormClosed += (_, _) => _settingsForm = null;
         _settingsForm.Show();
         _settingsForm.Activate();
