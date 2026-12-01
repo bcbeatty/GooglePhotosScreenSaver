@@ -1,21 +1,28 @@
 using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using PhotoWallpaper.Core.Settings;
 using Microsoft.Win32;
+using PhotoWallpaper.Core.Settings;
+using PhotoWallpaper.Core.Theming;
 
-namespace PhotoWallpaper;
+namespace PhotoWallpaper.Windows;
 
 /// <summary>A monitor as Windows' wallpaper API sees it.</summary>
-internal sealed record WallpaperMonitor(string Id, Rectangle Bounds);
+public sealed record WallpaperMonitor(string Id, Rectangle Bounds);
+
+/// <summary>What the desktop shows right now.</summary>
+/// <param name="PerMonitor">The picture on each connected monitor, left to right; empty for a solid color.</param>
+/// <param name="SlideshowConfigured">Windows reports its own slideshow as configured and enabled.</param>
+public sealed record DesktopBackgroundState(IReadOnlyList<string?> PerMonitor, bool SlideshowConfigured);
 
 /// <summary>
-/// Sets the Windows desktop background, with a different photo on each monitor.
+/// Reads and sets the Windows desktop background, with a different photo on each monitor.
 /// Uses the IDesktopWallpaper COM interface (Windows 8 and later), and falls back to
 /// SystemParametersInfo (one photo on every monitor) if that isn't available.
 /// </summary>
-internal static class WallpaperSetter
+public static class DesktopWallpaper
 {
+    private const int SpiGetDeskWallpaper = 0x0073;
     private const int SpiSetDeskWallpaper = 0x0014;
     private const int SpifUpdateIniFile = 0x01;
     private const int SpifSendWinIniChange = 0x02;
@@ -27,26 +34,7 @@ internal static class WallpaperSetter
         try
         {
             wallpaper = CreateDesktopWallpaper();
-            var monitors = new List<WallpaperMonitor>();
-            var count = wallpaper.GetMonitorDevicePathCount();
-            for (uint i = 0; i < count; i++)
-            {
-                var id = wallpaper.GetMonitorDevicePathAt(i);
-                try
-                {
-                    // Windows keeps entries for monitors that were unplugged; those throw here.
-                    var rect = wallpaper.GetMonitorRECT(id);
-                    if (rect.Right > rect.Left && rect.Bottom > rect.Top)
-                    {
-                        monitors.Add(new WallpaperMonitor(id, Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom)));
-                    }
-                }
-                catch (COMException)
-                {
-                }
-            }
-
-            return monitors.OrderBy(m => m.Bounds.Left).ThenBy(m => m.Bounds.Top).ToList();
+            return GetMonitors(wallpaper);
         }
         catch (Exception ex) when (ex is COMException or InvalidCastException)
         {
@@ -101,19 +89,88 @@ internal static class WallpaperSetter
         }
     }
 
+    /// <summary>
+    /// The picture on each monitor and whether Windows' slideshow is on. Null if Windows won't say,
+    /// in which case nothing can be concluded about who set the background.
+    /// </summary>
+    public static DesktopBackgroundState? GetState()
+    {
+        IDesktopWallpaper? wallpaper = null;
+        try
+        {
+            wallpaper = CreateDesktopWallpaper();
+            var pictures = new List<string?>();
+            foreach (var monitor in GetMonitors(wallpaper))
+            {
+                pictures.Add(wallpaper.GetWallpaper(monitor.Id));
+            }
+
+            var status = wallpaper.GetStatus();
+            var slideshow = status.HasFlag(SlideshowState.Enabled) && status.HasFlag(SlideshowState.Slideshow);
+            return new DesktopBackgroundState(pictures, slideshow);
+        }
+        catch (Exception ex) when (ex is COMException or InvalidCastException)
+        {
+            Debug.WriteLine($"Cannot read the desktop background: {ex.Message}");
+            return null;
+        }
+        finally
+        {
+            if (wallpaper != null) Marshal.ReleaseComObject(wallpaper);
+        }
+    }
+
+    /// <summary>The picture on the main monitor (or the only picture Windows reports), if any.</summary>
+    public static string? GetPrimaryPicture()
+    {
+        var monitors = GetMonitors();
+        var state = GetState();
+        if (state != null && state.PerMonitor.Count == monitors.Count)
+        {
+            var primary = Screen.PrimaryScreen?.Bounds;
+            for (var i = 0; i < monitors.Count; i++)
+            {
+                if (monitors[i].Bounds == primary && !string.IsNullOrEmpty(state.PerMonitor[i])) return state.PerMonitor[i];
+            }
+
+            var any = state.PerMonitor.FirstOrDefault(p => !string.IsNullOrEmpty(p));
+            if (any != null) return any;
+        }
+
+        var buffer = new char[520];
+        return SystemParametersInfo(SpiGetDeskWallpaper, buffer.Length, buffer, 0)
+            ? new string(buffer).TrimEnd('\0') is { Length: > 0 } path ? path : null
+            : null;
+    }
+
+    private static List<WallpaperMonitor> GetMonitors(IDesktopWallpaper wallpaper)
+    {
+        var monitors = new List<WallpaperMonitor>();
+        var count = wallpaper.GetMonitorDevicePathCount();
+        for (uint i = 0; i < count; i++)
+        {
+            var id = wallpaper.GetMonitorDevicePathAt(i);
+            try
+            {
+                // Windows keeps entries for monitors that were unplugged; those throw here.
+                var rect = wallpaper.GetMonitorRECT(id);
+                if (rect.Right > rect.Left && rect.Bottom > rect.Top)
+                {
+                    monitors.Add(new WallpaperMonitor(id, Rectangle.FromLTRB(rect.Left, rect.Top, rect.Right, rect.Bottom)));
+                }
+            }
+            catch (COMException)
+            {
+            }
+        }
+
+        return monitors.OrderBy(m => m.Bounds.Left).ThenBy(m => m.Bounds.Top).ToList();
+    }
+
     /// <summary>The pre-Windows 8 way: one image on every monitor.</summary>
     private static void ApplyLegacy(string imagePath, WallpaperStyle style)
     {
-        var (wallpaperStyle, tile) = style switch
-        {
-            WallpaperStyle.Fill => ("10", "0"),
-            WallpaperStyle.Fit => ("6", "0"),
-            WallpaperStyle.Stretch => ("2", "0"),
-            WallpaperStyle.Tile => ("0", "1"),
-            WallpaperStyle.Center => ("0", "0"),
-            WallpaperStyle.Span => ("22", "0"),
-            _ => ("10", "0"),
-        };
+        var (wallpaperStyle, tile) = WallpaperStyles.ToRegistry(style);
 
         using (var key = Registry.CurrentUser.OpenSubKey(@"Control Panel\Desktop", writable: true))
         {
@@ -143,6 +200,10 @@ internal static class WallpaperSetter
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool SystemParametersInfo(int uiAction, int uiParam, string pvParam, int fWinIni);
 
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static extern bool SystemParametersInfo(int uiAction, int uiParam, [Out] char[] pvParam, int fWinIni);
+
     private enum DesktopWallpaperPosition
     {
         Center = 0,
@@ -151,6 +212,15 @@ internal static class WallpaperSetter
         Fit = 3,
         Fill = 4,
         Span = 5,
+    }
+
+    /// <summary>DESKTOP_SLIDESHOW_STATE.</summary>
+    [Flags]
+    private enum SlideshowState
+    {
+        Enabled = 0x1,
+        Slideshow = 0x2,
+        DisabledByRemoteSession = 0x4,
     }
 
     [StructLayout(LayoutKind.Sequential)]
@@ -170,7 +240,7 @@ internal static class WallpaperSetter
 
     /// <summary>
     /// shobjidl_core.h IDesktopWallpaper. Methods must stay in vtable order; only the ones used
-    /// (and everything before them) are declared.
+    /// (and everything before them) are declared, with unused parameters as IntPtr.
     /// </summary>
     [ComImport]
     [Guid("B92B56A9-8B55-4E14-9A89-0199BBB6F93B")]
@@ -194,5 +264,19 @@ internal static class WallpaperSetter
         uint GetBackgroundColor();
 
         void SetPosition(DesktopWallpaperPosition position);
+
+        DesktopWallpaperPosition GetPosition();
+
+        void SetSlideshow(IntPtr items);
+
+        IntPtr GetSlideshow();
+
+        void SetSlideshowOptions(int options, uint slideshowTick);
+
+        void GetSlideshowOptions(out int options, out uint slideshowTick);
+
+        void AdvanceSlideshow([MarshalAs(UnmanagedType.LPWStr)] string? monitorId, int direction);
+
+        SlideshowState GetStatus();
     }
 }

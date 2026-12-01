@@ -15,6 +15,7 @@ public static class SettingsEditing
     {
         CopyChangedProperties(target, original, edited);
         CopyChangedProperties(target.ScreenSaver, original.ScreenSaver, edited.ScreenSaver);
+        CopyChangedProperties(target.WindowsTheme, original.WindowsTheme, edited.WindowsTheme);
     }
 
     /// <summary>True when the user has changed anything compared to what was loaded.</summary>
@@ -55,7 +56,7 @@ public static class SettingsEditing
         {
             // Skip computed values and nested sections (handled separately).
             if (!property.CanRead || !property.CanWrite) continue;
-            if (property.PropertyType == typeof(ScreenSaverSettings)) continue;
+            if (property.PropertyType == typeof(ScreenSaverSettings) || property.PropertyType == typeof(ThemeSettings)) continue;
 
             var before = Serialize(property.GetValue(original));
             var after = Serialize(property.GetValue(edited));

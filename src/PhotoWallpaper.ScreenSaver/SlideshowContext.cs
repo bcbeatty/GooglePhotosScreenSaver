@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using PhotoWallpaper.Core.Conversion;
 using PhotoWallpaper.Core.Rotation;
 using PhotoWallpaper.Core.Scanning;
 using PhotoWallpaper.Core.Settings;
@@ -72,7 +73,12 @@ internal sealed class SlideshowContext : ApplicationContext
             return;
         }
 
-        var files = result.Files.Concat(result.HeicWithoutJpg).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
+        // With the Temp folder option, use the JPGs the wallpaper app already converted there (faster to show);
+        // a HEIC not converted yet is still decoded directly. The screen saver itself never converts.
+        var heics = _settings.ConvertHeicToJpg && _settings.HeicConvertToTempFolder
+            ? HeicOutput.PreferConverted(result.HeicWithoutJpg, HeicOutput.DefaultTempFolder)
+            : result.HeicWithoutJpg;
+        var files = result.Files.Concat(heics).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
         _planner.SetFiles(files, _settings.ScreenSaver.Shuffle);
 
         if (files.Count == 0)

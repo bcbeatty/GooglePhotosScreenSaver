@@ -4,6 +4,22 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-01
+
+### Added
+
+- **Windows theme integration**, on a new **Windows theme** settings page (`PhotoWallpaperSettings.exe theme`):
+  - The settings window and tray menu follow Windows' light/dark app mode and accent color, including a dark title bar, and update live when either changes. The appearance can also be pinned to Light or Dark (`windowsTheme.appearance`).
+  - Optional **accent color from the photo** (`windowsTheme.accentFromPhoto`, off by default) sets the Windows accent color from the photo on the main monitor after each wallpaper change.
+  - The wallpaper app **pauses when a Windows theme, Windows' slideshow or another app changes the background** (`windowsTheme.pauseWhenWindowsChangesWallpaper`, on by default) instead of overwriting it, and says why in the tray. Resume or Next wallpaper takes the desktop back.
+  - **Save as Windows theme** writes a `.theme` file (current photo or a Windows slideshow, Photo Screen Saver, current colors) to the Themes folder so it appears in Settings > Personalization > Themes, and can apply it.
+- **Save converted HEIC photos in a Temp folder** (`heicConvertToTempFolder`, off by default). Converted JPGs go to `%TEMP%\PhotoWallpaper\ConvertedHeic` instead of the photo folders. A JPG already there for the current version of the HEIC is reused rather than converted again, and the wallpaper and the screen saver show the photos from there.
+
+### Changed
+
+- The settings window lists its pages down the left side, like Windows Settings, instead of using tabs.
+- The per-monitor wallpaper code moved from the tray app into the shared `PhotoWallpaper.Windows` library (`DesktopWallpaper`), so the settings window can read the current background.
+
 ## [0.1.0] - 2026-12-01
 
 First labelled version.
@@ -27,5 +43,6 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/releases/tag/v0.1.0

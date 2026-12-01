@@ -35,18 +35,19 @@ Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`,
 
 ## Settings window
 
-All settings are edited in one window with four pages:
+All settings are edited in one window with five pages, listed down the left side:
 
 | Page | What you set |
-|---|---|
+| --- | --- |
 | **Photo folders** | The shared folder list (subfolders included). Add, remove, and count the photos. Missing folders are marked *(not found)*. |
 | **Wallpaper** | Change interval, picture position, rescan interval, shuffle, Start with Windows |
 | **HEIC photos** | Convert HEIC to JPG on or off, and the JPG quality |
 | **Screen saver** | Seconds per photo, Fit/Fill, shuffle, file-name caption, a **Preview** button, and a link to Windows Screen Saver Settings |
+| **Windows theme** | Light/dark appearance, accent color from the photo, pausing for Windows themes, and **Save as Windows theme** (see below) |
 
 You can open it in three ways:
 
-- **`PhotoWallpaperSettings.exe`**, the standalone settings app. It works whether or not the wallpaper app is running. You can open a specific page with `PhotoWallpaperSettings.exe screensaver` (or `folders`, `wallpaper`, `heic`).
+- **`PhotoWallpaperSettings.exe`**, the standalone settings app. It works whether or not the wallpaper app is running. You can open a specific page with `PhotoWallpaperSettings.exe screensaver` (or `folders`, `wallpaper`, `heic`, `theme`).
 - **Settings...** in the wallpaper app's tray menu, or double-click the tray icon.
 - **Settings...** for PhotoScreenSaver in Windows Screen Saver Settings. This opens on the Screen saver page.
 
@@ -56,6 +57,16 @@ How saving works:
 - Problems such as a missing folder or an out-of-range interval are shown as you edit, and you're asked to confirm before saving.
 - Only the settings you changed are written. If another app changed a different setting in the meantime, that change is kept.
 - A running wallpaper app picks up saved changes straight away. **Settings file: ...** at the bottom of the window shows `settings.json` in Explorer.
+
+## Windows themes
+
+The apps fit in with Windows' own personalization settings:
+
+- **Light and dark.** The settings window and the tray menu follow Windows' app mode (Settings > Personalization > Colors), including a dark title bar, and switch as soon as you change it. You can also pin them to Light or Dark.
+- **Accent color.** Links, the selected page and the default button use your Windows accent color, and follow it when it changes.
+- **Accent color from the photo** (off by default). After each wallpaper change, the main color of the photo on your main monitor becomes the Windows accent color (Start, taskbar, highlights). Black-and-white photos leave the accent alone. Windows has no public API for this, so the app writes the same registry values the Settings app does and tells Windows they changed. Turning the option off keeps the last color.
+- **Stepping aside for themes** (on by default). If you apply a Windows theme, turn on Windows' own slideshow, or another app sets the background, the wallpaper app pauses instead of replacing that background at its next change. The tray tooltip says why. **Resume** or **Next wallpaper** takes the desktop back.
+- **Save as Windows theme.** Writes a `.theme` file with the current wallpaper photo, Photo Screen Saver, and your current light/dark mode and accent color. It's saved to `%LOCALAPPDATA%\Microsoft\Windows\Themes`, so it's listed under Settings > Personalization > Themes. You can apply it straight away, switch back to it later, or share it. You can also have the theme use a Windows slideshow of your first photo folder instead, for when the wallpaper app isn't running.
 
 ## Build and run
 
@@ -103,17 +114,23 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
   "rescanMinutes": 60,
   "convertHeicToJpg": false,
   "heicJpegQuality": 90,
+  "heicConvertToTempFolder": false,
   "screenSaver": {
     "intervalSeconds": 10,
     "shuffle": true,
     "fit": "Fit",
     "showFileName": false
+  },
+  "windowsTheme": {
+    "appearance": "System",
+    "accentFromPhoto": false,
+    "pauseWhenWindowsChangesWallpaper": true
   }
 }
 ```
 
 | Setting | Meaning |
-|---|---|
+| --- | --- |
 | `folders` | Folders to use, each including all of its subfolders. Environment variables such as `%USERPROFILE%` are expanded. If folders overlap, each photo is still used only once. Missing folders are reported in the tray tooltip and skipped. |
 | `intervalValue`, `intervalUnit` | Time between changes. Unit is `Seconds`, `Minutes`, `Hours` or `Days`. |
 | `wallpaperStyle` | `Fill`, `Fit`, `Stretch`, `Tile`, `Center` or `Span`. |
@@ -122,12 +139,16 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
 | `rescanMinutes` | How often to rescan the folders for changes. `0` turns it off (use **Rescan folders** instead). |
 | `convertHeicToJpg` | `true` to convert HEIC/HEIF photos that have no JPG of the same name. Off by default because it writes new files into your photo folders. |
 | `heicJpegQuality` | JPEG quality for converted photos, `1`-`100`. |
+| `heicConvertToTempFolder` | `true` to save converted JPGs in `%TEMP%\PhotoWallpaper\ConvertedHeic` instead of next to the HEIC. |
 | `screenSaver.intervalSeconds` | Screen saver speed: seconds per photo, `2`-`3600`. |
 | `screenSaver.shuffle` | Random or in-order for the screen saver. |
 | `screenSaver.fit` | `Fit` (whole photo) or `Fill` (crop to fill the screen). |
 | `screenSaver.showFileName` | Show the file name in the corner of each monitor. |
+| `windowsTheme.appearance` | `System` (follow Windows' app mode), `Light` or `Dark`, for the settings window and tray menu. |
+| `windowsTheme.accentFromPhoto` | `true` to set the Windows accent color from the photo on the main monitor after each change. |
+| `windowsTheme.pauseWhenWindowsChangesWallpaper` | `true` to pause when a Windows theme, Windows' slideshow or another app changes the background. |
 
-The top-level settings (other than `folders`) apply to the wallpaper; the `screenSaver` section applies to the screen saver. Each app saves only its own part, plus the shared folder list, so neither overwrites the other.
+The top-level settings (other than `folders`) apply to the wallpaper; the `screenSaver` section applies to the screen saver; `windowsTheme` applies to all of the apps. Each app saves only what it changed, plus the shared folder list, so none overwrites another.
 
 Backslashes in JSON paths must be doubled (`\\`).
 
@@ -144,17 +165,20 @@ Details:
 - The original HEIC is never changed or deleted, and an existing JPG is never overwritten.
 - Converted files keep the HEIC's modified date, so photo tools still sort them correctly.
 - Conversion uses [Magick.NET](https://github.com/dlemstra/Magick.NET) (ImageMagick with libheif built in), so you don't need Microsoft's "HEIF Image Extensions" installed.
-- You need write access to the photo folders. A file that fails to convert is reported once and isn't retried until it changes.
+- You need write access to the photo folders, unless you use the Temp folder option below. A file that fails to convert is reported once and isn't retried until it changes.
+- **Save converted JPGs in a Temp folder** (`heicConvertToTempFolder`) keeps your photo folders untouched. JPGs go to `%TEMP%\PhotoWallpaper\ConvertedHeic` instead, one subfolder per photo so same-named files from different folders don't clash. Before converting, the app checks that folder and reuses a JPG made from the current version of the HEIC. The wallpaper and the screen saver show the converted JPGs from there. If Windows cleans up the Temp folder, the photos are just converted again.
 - While conversion runs, the tray tooltip shows progress (`converting HEIC 12/40`). After the first run only new photos are converted.
 
 ## Project layout
 
-```
+```text
 src/PhotoWallpaper.Core         Cross-platform logic: settings, folder scanning, HEIC conversion,
-                                rotation order (one distinct photo per monitor), screen saver arguments
-src/PhotoWallpaper.Windows      Shared WinForms pieces: the settings window, the folder list editor, startup registration
+                                rotation order (one distinct photo per monitor), screen saver arguments,
+                                theme colors, accent picking, .theme files, wallpaper ownership checks
+src/PhotoWallpaper.Windows      Shared WinForms pieces: the settings window, the folder list editor, startup registration,
+                                per-monitor wallpaper (IDesktopWallpaper), Windows colors and theming
 src/PhotoWallpaper.Settings     Standalone settings app (PhotoWallpaperSettings.exe)
-src/PhotoWallpaper              Wallpaper tray app: settings UI, timers, per-monitor wallpaper (IDesktopWallpaper)
+src/PhotoWallpaper              Wallpaper tray app: timers, rescans, stepping aside for Windows themes
 src/PhotoWallpaper.ScreenSaver  Screen saver: /s, /p and /c modes, one window per monitor
 tests/PhotoWallpaper.Tests  xUnit tests for the core (run on any OS: dotnet test)
 ```

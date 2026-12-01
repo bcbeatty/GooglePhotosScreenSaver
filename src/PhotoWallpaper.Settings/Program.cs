@@ -7,7 +7,7 @@ internal static class Program
 {
     /// <summary>
     /// Opens the settings window. An optional argument picks the page:
-    /// folders, wallpaper, heic or screensaver (e.g. "PhotoWallpaperSettings.exe screensaver").
+    /// folders, wallpaper, heic, screensaver or theme (e.g. "PhotoWallpaperSettings.exe screensaver").
     /// </summary>
     [STAThread]
     private static void Main(string[] args)
