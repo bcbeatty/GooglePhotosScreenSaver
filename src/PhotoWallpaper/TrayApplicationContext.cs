@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using PhotoWallpaper.Core.Conversion;
 using PhotoWallpaper.Core.Scanning;
+using PhotoWallpaper.Core.Theming;
 using PhotoWallpaper.Windows;
 using Timer = System.Windows.Forms.Timer;
 
@@ -21,11 +23,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly SynchronizationContext _ui;
     private readonly FileSystemWatcher? _settingsWatcher;
     private readonly Timer _settingsChangedDebounce = new() { Interval = 750 };
+    private readonly ContextMenuStrip _menu = new();
+    private readonly ThemeWatcher _themeWatcher = new();
+
+    // Windows reports every background change, ours included; wait for it to settle before comparing.
+    private readonly Timer _desktopChangedDebounce = new() { Interval = 1500 };
 
     /// <summary>The photo on each monitor, left to right. One entry when the same photo is on all monitors.</summary>
     private IReadOnlyList<string> _currentPhotos = Array.Empty<string>();
     private SettingsEditorForm? _settingsForm;
     private bool _paused;
+
+    /// <summary>Why the rotation paused itself (a Windows theme or slideshow took over); null if it didn't.</summary>
+    private string? _pausedBecause;
+    private int _accentRequest;
     private bool _scanning;
     private bool _rescanQueued;
     private string? _conversionStatus;
@@ -39,8 +50,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _rescanItem = new ToolStripMenuItem("Rescan folders", null, async (_, _) => await RescanAsync(showResult: true));
         _openCurrentItem = new ToolStripMenuItem("Show current photo in folder");
 
-        var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("Next wallpaper", null, (_, _) => ShowNextWallpaper(restartTimer: true)));
+        var menu = _menu;
+        menu.Items.Add(new ToolStripMenuItem("Next wallpaper", null, (_, _) =>
+        {
+            // Asking for the next photo means taking the desktop back from a theme or slideshow.
+            if (_pausedBecause != null) TogglePause();
+            ShowNextWallpaper(restartTimer: true);
+        }));
         menu.Items.Add(_pauseItem);
         menu.Items.Add(_rescanItem);
         menu.Items.Add(_openCurrentItem);
@@ -58,7 +74,27 @@ internal sealed class TrayApplicationContext : ApplicationContext
         };
         _icon.DoubleClick += (_, _) => ShowSettings();
 
-        _rotationTimer.Tick += (_, _) => ShowNextWallpaper(restartTimer: false);
+        _rotationTimer.Tick += (_, _) =>
+        {
+            // Catch a theme applied while no change notification arrived, before overwriting its background.
+            if (CheckDesktopTakenOver()) return;
+            ShowNextWallpaper(restartTimer: false);
+        };
+
+        // Windows theme integration: menu colors follow light/dark and the accent, and a theme or
+        // slideshow that replaces the background pauses the rotation instead of being overwritten.
+        ApplyMenuTheme();
+        _themeWatcher.ColorsChanged += (_, _) => ApplyMenuTheme();
+        _themeWatcher.DesktopChanged += (_, _) =>
+        {
+            _desktopChangedDebounce.Stop();
+            _desktopChangedDebounce.Start();
+        };
+        _desktopChangedDebounce.Tick += (_, _) =>
+        {
+            _desktopChangedDebounce.Stop();
+            CheckDesktopTakenOver();
+        };
         _rescanTimer.Tick += async (_, _) => await RescanAsync(showResult: false);
 
         // The screen saver's settings dialog edits the same folder list; pick up its changes.
@@ -106,6 +142,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void ApplySettings(bool showResult)
     {
         StartupRegistration.Apply(_services.Settings.StartWithWindows, Environment.ProcessPath ?? Application.ExecutablePath);
+        ApplyMenuTheme();
         ApplySchedule();
         _ = RescanAsync(showResult);
     }
@@ -162,13 +199,18 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 var converted = 0;
                 if (settings.ConvertHeicToJpg && result.HeicWithoutJpg.Count > 0)
                 {
-                    converted = await ConvertHeicAsync(result.HeicWithoutJpg, result.Files, settings.HeicJpegQuality);
+                    // In the Temp folder option, JPGs already converted there are reused and join the rotation.
+                    converted = await ConvertHeicAsync(
+                        result.HeicWithoutJpg,
+                        result.Files,
+                        settings.HeicJpegQuality,
+                        settings.HeicConvertToTempFolder ? HeicOutput.DefaultTempFolder : null);
                 }
 
                 if (showResult && !_rescanQueued)
                 {
                     var text = $"Found {result.Files.Count + converted} photo(s) in {settings.Folders.Count} folder(s).";
-                    if (converted > 0) text += $" Converted {converted} HEIC photo(s) to JPG.";
+                    if (converted > 0) text += $" Added {converted} HEIC photo(s) as JPG.";
                     if (result.MissingFolders.Count > 0) text += $" Not found: {string.Join(", ", result.MissingFolders)}";
                     Notify("Photo Wallpaper", text, result.MissingFolders.Count > 0 ? ToolTipIcon.Warning : ToolTipIcon.Info);
                 }
@@ -197,6 +239,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var hadPhotos = _services.Planner.Count > 0;
         _services.Planner.SetFiles(files, _services.Settings.Shuffle);
 
+        // While a Windows theme or slideshow owns the desktop, leave its background alone.
+        if (_pausedBecause != null) return;
+
         var available = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
         if (!hadPhotos || _currentPhotos.Count == 0 || _currentPhotos.Any(p => !available.Contains(p) || !File.Exists(p)))
         {
@@ -206,7 +251,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     /// <summary>Converts HEIC photos on a background thread and adds the resulting JPGs to the rotation.</summary>
     /// <returns>How many JPGs were added.</returns>
-    private async Task<int> ConvertHeicAsync(IReadOnlyList<string> heicFiles, IReadOnlyList<string> scannedFiles, int quality)
+    /// <param name="outputFolder">Null to save each JPG next to its HEIC; otherwise the Temp folder to use.</param>
+    private async Task<int> ConvertHeicAsync(
+        IReadOnlyList<string> heicFiles, IReadOnlyList<string> scannedFiles, int quality, string? outputFolder)
     {
         var progress = new Progress<(int Done, int Total)>(p =>
         {
@@ -217,7 +264,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         try
         {
             var conversion = await Task.Run(
-                () => _services.HeicConverter.Convert(heicFiles, quality, progress, _shutdown.Token), _shutdown.Token);
+                () => _services.HeicConverter.Convert(heicFiles, quality, progress, _shutdown.Token, outputFolder), _shutdown.Token);
 
             if (conversion.Failed.Count > 0)
             {
@@ -254,7 +301,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
         // Monitors can be plugged in or out at any time, so look them up on every change.
         var style = _services.Settings.WallpaperStyle;
-        var monitors = WallpaperSetter.GetMonitors();
+        var monitors = DesktopWallpaper.GetMonitors();
         var needed = style == Core.Settings.WallpaperStyle.Span || monitors.Count <= 1 ? 1 : monitors.Count;
 
         var photos = PickExistingPhotos(needed);
@@ -262,8 +309,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             try
             {
-                WallpaperSetter.Apply(photos, style, monitors);
+                DesktopWallpaper.Apply(photos, style, monitors);
                 _currentPhotos = photos;
+                if (_services.Settings.WindowsTheme.AccentFromPhoto) UpdateAccentColor(PhotoOnPrimaryMonitor(photos, monitors));
             }
             catch (Exception ex)
             {
@@ -299,10 +347,80 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void TogglePause()
     {
         _paused = !_paused;
+        _pausedBecause = null;
         _pauseItem.Text = _paused ? "Resume" : "Pause";
         if (_paused) _rotationTimer.Stop();
         else _rotationTimer.Start();
         UpdateTooltip();
+    }
+
+    // ---------------------------------------------------------------- Windows theme integration
+
+    /// <summary>Draws the tray menu in the chosen appearance and the Windows accent color.</summary>
+    private void ApplyMenuTheme()
+    {
+        _menu.Renderer = ThemeApplier.MenuRenderer(WindowsColors.PaletteFor(_services.Settings.WindowsTheme.Appearance));
+    }
+
+    /// <summary>
+    /// If a Windows theme or slideshow has replaced the background and the user wants the app to step aside,
+    /// pauses the rotation and says so. Returns true when the rotation is (now) paused for that reason.
+    /// </summary>
+    private bool CheckDesktopTakenOver()
+    {
+        if (_pausedBecause != null) return true;
+        if (_paused || !_services.Settings.WindowsTheme.PauseWhenWindowsChangesWallpaper) return false;
+
+        var state = DesktopWallpaper.GetState();
+        if (state == null) return false;
+
+        var change = WallpaperOwnership.Detect(_currentPhotos, state.PerMonitor, state.SlideshowConfigured);
+        if (change == WallpaperChange.None) return false;
+
+        _paused = true;
+        _pausedBecause = change == WallpaperChange.WindowsSlideshow ? "Windows slideshow is on" : "Windows theme changed the background";
+        _pauseItem.Text = "Resume (take back the desktop)";
+        _rotationTimer.Stop();
+        UpdateTooltip();
+        Notify(
+            "Photo Wallpaper paused",
+            change == WallpaperChange.WindowsSlideshow
+                ? "Windows' own slideshow is now changing the background. Choose Resume to use your photo folders again."
+                : "A Windows theme or another app changed the background. Choose Resume to use your photo folders again.",
+            ToolTipIcon.Info);
+        return true;
+    }
+
+    /// <summary>The photo shown on the main monitor (where the taskbar and Start are).</summary>
+    private static string PhotoOnPrimaryMonitor(IReadOnlyList<string> photos, IReadOnlyList<WallpaperMonitor> monitors)
+    {
+        var primary = Screen.PrimaryScreen?.Bounds;
+        for (var i = 0; i < monitors.Count && photos.Count > 1; i++)
+        {
+            if (monitors[i].Bounds == primary) return photos[i % photos.Count];
+        }
+
+        return photos[0];
+    }
+
+    /// <summary>Sets the Windows accent color from <paramref name="photo"/>, off the UI thread.</summary>
+    private void UpdateAccentColor(string photo)
+    {
+        var request = Interlocked.Increment(ref _accentRequest);
+        _ = Task.Run(() =>
+        {
+            try
+            {
+                var accent = WindowsColors.PickAccentFromPhoto(photo);
+
+                // A newer wallpaper change wins; a gray photo leaves the accent as it is.
+                if (accent is { } color && request == Volatile.Read(ref _accentRequest)) WindowsColors.SetAccentColor(color);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Could not set the accent color from '{photo}': {ex.Message}");
+            }
+        });
     }
 
     /// <summary>Lists the photo on each monitor so it can be found in Explorer.</summary>
@@ -353,7 +471,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void UpdateTooltip()
     {
         var count = _services.Planner.Count;
-        var state = _paused ? "paused" : $"every {Describe(_services.Settings.Interval)}";
+        var state = _paused
+            ? _pausedBecause != null ? $"paused ({_pausedBecause})" : "paused"
+            : $"every {Describe(_services.Settings.Interval)}";
         var text = _scanning && count == 0
             ? "Photo Wallpaper - scanning folders..."
             : count == 0
@@ -382,6 +502,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _rotationTimer.Stop();
         _rescanTimer.Stop();
         _settingsChangedDebounce.Stop();
+        _desktopChangedDebounce.Stop();
         if (_settingsWatcher != null) _settingsWatcher.EnableRaisingEvents = false;
         _settingsForm?.Close();
         _icon.Visible = false;
@@ -396,6 +517,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _rotationTimer.Dispose();
             _rescanTimer.Dispose();
             _settingsChangedDebounce.Dispose();
+            _desktopChangedDebounce.Dispose();
+            _themeWatcher.Dispose();
+            _menu.Dispose();
             _settingsWatcher?.Dispose();
             _shutdown.Dispose();
         }

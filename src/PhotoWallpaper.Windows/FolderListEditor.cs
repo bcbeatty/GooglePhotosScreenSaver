@@ -12,7 +12,7 @@ public sealed class FolderListEditor : UserControl
     private readonly Button _add = new() { Text = "Add folder...", AutoSize = true };
     private readonly Button _remove = new() { Text = "Remove", AutoSize = true };
     private readonly Button _count = new() { Text = "Count photos", AutoSize = true };
-    private readonly Label _status = new() { AutoSize = true, Dock = DockStyle.Fill, ForeColor = SystemColors.GrayText };
+    private readonly Label _status = new() { AutoSize = true, Dock = DockStyle.Fill, Tag = ThemeRole.Muted };
 
     public FolderListEditor()
     {

@@ -45,6 +45,14 @@ CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .N
 - `Load` falls back to defaults on a corrupt file and to an unlocked read if the lock times out (10 s). Writes throw `TimeoutException` instead.
 - New settings need a sensible default in `AppSettings`, because older files won't have them. Document new fields in the README's Configuration table.
 
+## Theming
+
+- Colors come from `ThemePalette` (Core) via `WindowsColors.PaletteFor(mode)`; paint with `ThemeApplier.Apply`. Don't hard-code `SystemColors` or named colors in UI code: tag secondary labels `ThemeRole.Muted` and the default button `ThemeRole.Primary`.
+- Palette text, link and warning colors must keep a WCAG contrast of at least 4.5 on both backgrounds; `ThemingTests` checks this.
+- Subscribe to Windows changes through `ThemeWatcher` and dispose it (SystemEvents keeps subscribers alive).
+- Setting the accent color and reading slideshow state rely on undocumented registry values and `IDesktopWallpaper::GetStatus`. Keep them best-effort: catch, log with `Debug.WriteLine`, never crash the tray app.
+- Anything that can change the wallpaper must respect the "paused because Windows took over" state in `TrayApplicationContext`.
+
 ## Other conventions
 
 - Nullable reference types and implicit usings are on everywhere.

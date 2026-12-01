@@ -61,6 +61,13 @@ public sealed class AppSettings
     /// <summary>JPEG quality (1-100) for converted HEIC photos.</summary>
     public int HeicJpegQuality { get; set; } = 90;
 
+    /// <summary>
+    /// When true, converted JPGs are saved in a folder inside the user's Temp folder
+    /// (<see cref="Conversion.HeicOutput.DefaultTempFolder"/>) instead of next to the HEIC, so nothing is
+    /// written to the photo folders. The wallpaper and the screen saver use the JPGs from there.
+    /// </summary>
+    public bool HeicConvertToTempFolder { get; set; }
+
     private ScreenSaverSettings _screenSaver = new();
 
     /// <summary>Screen saver options. The screen saver uses the same <see cref="Folders"/> as the wallpaper.</summary>
@@ -68,6 +75,15 @@ public sealed class AppSettings
     {
         get => _screenSaver;
         set => _screenSaver = value ?? new ScreenSaverSettings();
+    }
+
+    private ThemeSettings _windowsTheme = new();
+
+    /// <summary>Light/dark appearance, accent color and how to behave when Windows changes the wallpaper.</summary>
+    public ThemeSettings WindowsTheme
+    {
+        get => _windowsTheme;
+        set => _windowsTheme = value ?? new ThemeSettings();
     }
 
     /// <summary>The configured interval, clamped to the supported range.</summary>
