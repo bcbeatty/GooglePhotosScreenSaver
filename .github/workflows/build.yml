@@ -1,0 +1,32 @@
+name: build
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - run: dotnet build PhotoWallpaper.sln -c Release
+      - run: dotnet test PhotoWallpaper.sln -c Release --no-build
+      - name: Publish wallpaper app
+        run: dotnet publish src/PhotoWallpaper -c Release -r win-x64 --self-contained false -o publish/wallpaper
+      - name: Publish settings app (into the same folder)
+        run: dotnet publish src/PhotoWallpaper.Settings -c Release -r win-x64 --self-contained false -o publish/wallpaper
+      - name: Publish screen saver (single .scr file)
+        run: dotnet publish src/PhotoWallpaper.ScreenSaver -c Release -r win-x64 --self-contained false -p:PublishSingleFile=true -o publish/screensaver
+      - name: Put the screen saver next to the apps (for the settings window's Preview)
+        run: Copy-Item publish/screensaver/PhotoScreenSaver.scr publish/wallpaper/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoWallpaper-win-x64
+          path: publish/wallpaper
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PhotoScreenSaver-win-x64
+          path: publish/screensaver/PhotoScreenSaver.scr

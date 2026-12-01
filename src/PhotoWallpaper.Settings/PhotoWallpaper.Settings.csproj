@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Standalone settings editor for the wallpaper app and the screen saver. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWindowsForms>true</UseWindowsForms>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>PhotoWallpaper.Settings</RootNamespace>
+    <AssemblyName>PhotoWallpaperSettings</AssemblyName>
+    <AssemblyTitle>Photo Wallpaper Settings</AssemblyTitle>
+    <Product>Photo Wallpaper</Product>
+    <ApplicationHighDpiMode>PerMonitorV2</ApplicationHighDpiMode>
+    <EnableWindowsTargeting>true</EnableWindowsTargeting>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\PhotoWallpaper.Core\PhotoWallpaper.Core.csproj" />
+    <ProjectReference Include="..\PhotoWallpaper.Windows\PhotoWallpaper.Windows.csproj" />
+  </ItemGroup>
+
+</Project>

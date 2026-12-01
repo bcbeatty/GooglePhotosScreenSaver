@@ -1,0 +1,98 @@
+using System.Text.Json.Serialization;
+
+namespace PhotoWallpaper.Core.Settings;
+
+public enum IntervalUnit
+{
+    Seconds,
+    Minutes,
+    Hours,
+    Days,
+}
+
+/// <summary>How Windows fits the image to the desktop.</summary>
+public enum WallpaperStyle
+{
+    Fill,
+    Fit,
+    Stretch,
+    Tile,
+    Center,
+    Span,
+}
+
+/// <summary>
+/// User-configurable settings, persisted as JSON and shared by the wallpaper app and the screen saver.
+/// The wallpaper settings are at the top level; the screen saver has its own section.
+/// </summary>
+public sealed class AppSettings
+{
+    public static readonly TimeSpan MinimumInterval = TimeSpan.FromSeconds(10);
+
+    // WinForms timers take an int of milliseconds (~24.8 days), so cap well under that.
+    public static readonly TimeSpan MaximumInterval = TimeSpan.FromDays(7);
+
+    /// <summary>How many units between wallpaper changes.</summary>
+    public int IntervalValue { get; set; } = 30;
+
+    public IntervalUnit IntervalUnit { get; set; } = IntervalUnit.Minutes;
+
+    /// <summary>
+    /// Folders to take photos from. Every image in each folder and all of its subfolders is used.
+    /// </summary>
+    public List<string> Folders { get; set; } = new();
+
+    public WallpaperStyle WallpaperStyle { get; set; } = WallpaperStyle.Fill;
+
+    /// <summary>Show photos in random order (each photo once per cycle) instead of in order.</summary>
+    public bool Shuffle { get; set; } = true;
+
+    public bool StartWithWindows { get; set; }
+
+    /// <summary>Minutes between automatic rescans of the folders for added or removed photos. 0 disables it.</summary>
+    public int RescanMinutes { get; set; } = 60;
+
+    /// <summary>
+    /// When true, a HEIC/HEIF photo with no JPG of the same name in its folder is converted to a JPG
+    /// next to the original after each scan, so it can be used as a wallpaper.
+    /// </summary>
+    public bool ConvertHeicToJpg { get; set; }
+
+    /// <summary>JPEG quality (1-100) for converted HEIC photos.</summary>
+    public int HeicJpegQuality { get; set; } = 90;
+
+    private ScreenSaverSettings _screenSaver = new();
+
+    /// <summary>Screen saver options. The screen saver uses the same <see cref="Folders"/> as the wallpaper.</summary>
+    public ScreenSaverSettings ScreenSaver
+    {
+        get => _screenSaver;
+        set => _screenSaver = value ?? new ScreenSaverSettings();
+    }
+
+    /// <summary>The configured interval, clamped to the supported range.</summary>
+    [JsonIgnore]
+    public TimeSpan Interval => ToInterval(IntervalValue, IntervalUnit);
+
+    /// <summary>The interval as entered, before clamping (values below 1 count as 1).</summary>
+    public static TimeSpan ToIntervalUnclamped(int value, IntervalUnit unit)
+    {
+        var safeValue = Math.Max(1, value);
+        return unit switch
+        {
+            IntervalUnit.Seconds => TimeSpan.FromSeconds(safeValue),
+            IntervalUnit.Minutes => TimeSpan.FromMinutes(safeValue),
+            IntervalUnit.Hours => TimeSpan.FromHours(safeValue),
+            IntervalUnit.Days => TimeSpan.FromDays(Math.Min(safeValue, 10_000)),
+            _ => TimeSpan.FromMinutes(safeValue),
+        };
+    }
+
+    public static TimeSpan ToInterval(int value, IntervalUnit unit)
+    {
+        var span = ToIntervalUnclamped(value, unit);
+        if (span < MinimumInterval) return MinimumInterval;
+        if (span > MaximumInterval) return MaximumInterval;
+        return span;
+    }
+}
