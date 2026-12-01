@@ -1,8 +1,12 @@
 # Changelog
 
-All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). No version has been released yet.
+All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The version number is set in `Directory.Build.props`.
 
 ## [Unreleased]
+
+## [0.1.0] - 2026-12-01
+
+First labelled version.
 
 ### Added
 
@@ -22,3 +26,6 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Removed
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
+
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/releases/tag/v0.1.0

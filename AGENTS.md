@@ -15,7 +15,7 @@ Photos come from a list of local folders, scanned recursively. There is no Googl
 ## Layout
 
 | Project | Role | Target |
-|---|---|---|
+| --- | --- | --- |
 | `src/PhotoWallpaper.Core` | Settings, folder scanning, HEIC conversion, rotation, screen saver arguments. No UI. | `net8.0` |
 | `src/PhotoWallpaper.Windows` | Shared WinForms: settings window, folder list editor, startup registration | `net8.0-windows` |
 | `src/PhotoWallpaper` | Tray app, `IDesktopWallpaper` per-monitor wallpaper | `net8.0-windows` |
@@ -52,3 +52,4 @@ CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .N
 - The screen saver must exit on any key, click, or mouse movement beyond a small threshold, and must not write to the photo folders.
 - Build output (`publish/`, `publish-scr/`, `bin/`, `obj/`) is ignored; don't commit it.
 - Add an entry under **Unreleased** in `doc/CHANGELOG.md` for any user-visible change.
+- The version for every project is set once, in `Directory.Build.props`. Releases are tagged `vX.Y.Z`.
