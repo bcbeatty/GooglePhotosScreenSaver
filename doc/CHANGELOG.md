@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The version number is set in `Directory.Build.props`.
+All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The version number is set in `Directory.Build.props`. Every pull request adds a section here. Changes users can't see (tests, build, tooling, contributor docs) are listed under **Internal**.
 
 ## [Unreleased]
 
@@ -18,6 +18,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - The screen saver's file-name caption now sits above the date instead of in the corner by itself.
 - **HEIC to JPG conversion is now on by default, saving to the Temp folder** (`convertHeicToJpg` and `heicConvertToTempFolder` both default to `true`), so iPhone photos show up as wallpaper without any setup and without writing to your photo folders. This applies to new installs and to settings files that don't mention these options. A settings file that already has them keeps its values.
+
+### Internal
+
+- New dependency: [MetadataExtractor](https://github.com/drewnoakes/metadata-extractor-dotnet) (Apache 2.0) reads the date taken and GPS position from photos.
+- The photo renderer moved from the screen saver into the shared `PhotoWallpaper.Windows` library, so the wallpaper app can use it too.
+- The wallpaper app tracks the captioned images it hands to Windows, so the "Windows took over the desktop" check doesn't mistake them for another app's pictures.
+- `tools/geodata/build_places.py` rebuilds the built-in place list (`src/PhotoWallpaper.Core/Geo/places.tsv.gz`) from GeoNames data.
+- `AGENTS.md` now requires every pull request to update this changelog (including internal-only changes like these) and to increase the version.
+- New tests cover the place lookup, caption formatting, reading EXIF dates and GPS, the "Windows took over" check with captions, and the new HEIC defaults.
 
 ## [0.2.0] - 2026-12-01
 
