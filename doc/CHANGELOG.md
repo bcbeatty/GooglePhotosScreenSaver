@@ -12,6 +12,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
   - Bottom left: the date the photo was taken, as "Month day, year" (e.g. "July 4, 2023"), from EXIF, or from the file's date if the photo has none.
   - Bottom right: where it was taken, from the photo's GPS: "City, State" in the USA, "City, Region, Country" elsewhere. It's looked up offline in a built-in list of about 144,000 GeoNames places, and bigger cities count for more so a photo in Manhattan isn't named after a town across the river. Photo locations are never sent anywhere.
   - The wallpaper app draws each monitor's picture at that monitor's exact resolution, with the caption, and hands that image to Windows, so the text is never cropped and is the same size on every monitor. With Span, the date goes on the leftmost monitor and the place on the rightmost.
+  - On the wallpaper, the date and place sit above the Windows taskbar, inside the area it leaves free, wherever it is docked (with an auto-hiding taskbar they stay at the screen's edge). When the taskbar is moved, resized or set to auto-hide, or a monitor is added, removed or resized, the wallpaper is redrawn with the same photos so the text follows.
 - `THIRD-PARTY-NOTICES.md`, crediting GeoNames (CC BY 4.0) and the libraries used.
 
 ### Changed

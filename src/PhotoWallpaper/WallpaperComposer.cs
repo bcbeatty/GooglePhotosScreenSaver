@@ -49,9 +49,11 @@ internal sealed class WallpaperComposer
         var images = new List<string>();
         for (var i = 0; i < screens.Count && i < Math.Max(photos.Count, 1); i++)
         {
-            var size = screens[i].Size;
+            var bounds = screens[i];
             var output = Path.Combine(_outputDirectory, $"monitor{i + 1}-{generation}.jpg");
-            Compose(photos[i % photos.Count], size, ToLayout(style), new Rectangle(Point.Empty, size), new Rectangle(Point.Empty, size), settings, output);
+            // Keep the text inside the part of the screen the taskbar doesn't cover.
+            var textArea = RelativeTo(bounds, WorkAreaOf(bounds));
+            Compose(photos[i % photos.Count], bounds.Size, ToLayout(style), textArea, textArea, settings, output);
             images.Add(output);
         }
 
@@ -63,10 +65,9 @@ internal sealed class WallpaperComposer
     private string ComposeSpan(string photo, IReadOnlyList<Rectangle> screens, AppSettings settings, int generation)
     {
         var all = screens.Aggregate(Rectangle.Union);
-        Rectangle Relative(Rectangle r) => r with { X = r.X - all.X, Y = r.Y - all.Y };
 
-        var leftmost = Relative(screens.OrderBy(s => s.Left).ThenByDescending(s => s.Bottom).First());
-        var rightmost = Relative(screens.OrderByDescending(s => s.Right).ThenByDescending(s => s.Bottom).First());
+        var leftmost = RelativeTo(all, WorkAreaOf(screens.OrderBy(s => s.Left).ThenByDescending(s => s.Bottom).First()));
+        var rightmost = RelativeTo(all, WorkAreaOf(screens.OrderByDescending(s => s.Right).ThenByDescending(s => s.Bottom).First()));
         var output = Path.Combine(_outputDirectory, $"span-{generation}.jpg");
         Compose(photo, all.Size, PhotoLayout.Fill, leftmost, rightmost, settings, output);
         return output;
@@ -85,6 +86,45 @@ internal sealed class WallpaperComposer
         PhotoRenderer.SaveJpeg(bitmap, temp);
         File.Move(temp, output, overwrite: true);
     }
+
+    /// <summary>
+    /// The part of the monitor at <paramref name="bounds"/> that the taskbar (and any docked app bar)
+    /// leaves free, so the caption sits above the taskbar instead of under it. The app is per-monitor
+    /// DPI aware, so these are physical pixels like the monitor rectangles. Falls back to the whole monitor.
+    /// </summary>
+    private static Rectangle WorkAreaOf(Rectangle bounds)
+    {
+        try
+        {
+            var screen = Screen.AllScreens.FirstOrDefault(s => s.Bounds == bounds) ?? Screen.FromRectangle(bounds);
+            var work = Rectangle.Intersect(screen.WorkingArea, bounds);
+            return work.Width > 0 && work.Height > 0 ? work : bounds;
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not read the work area: {ex.Message}");
+            return bounds;
+        }
+    }
+
+    /// <summary>
+    /// Each monitor's size and taskbar-free area right now. When this changes (the taskbar moved, was
+    /// resized or set to auto-hide, or a monitor changed) the captions need drawing again.
+    /// </summary>
+    public static IReadOnlyList<Rectangle> CurrentScreenLayout()
+    {
+        try
+        {
+            return Screen.AllScreens.SelectMany(s => new[] { s.Bounds, s.WorkingArea }).ToList();
+        }
+        catch (Exception ex)
+        {
+            System.Diagnostics.Debug.WriteLine($"Could not read the screen layout: {ex.Message}");
+            return Array.Empty<Rectangle>();
+        }
+    }
+
+    private static Rectangle RelativeTo(Rectangle origin, Rectangle r) => r with { X = r.X - origin.X, Y = r.Y - origin.Y };
 
     private static PhotoLayout ToLayout(WallpaperStyle style) => style switch
     {

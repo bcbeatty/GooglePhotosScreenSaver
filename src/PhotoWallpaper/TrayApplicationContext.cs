@@ -41,6 +41,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly WallpaperComposer _composer;
     private int _applyVersion;
 
+    /// <summary>The monitor and taskbar layout the current captions were placed for.</summary>
+    private IReadOnlyList<Rectangle> _screenLayout = Array.Empty<Rectangle>();
+
     /// <summary>The settings that change how the current photos look; a change means redrawing them.</summary>
     private (Core.Settings.WallpaperStyle Style, bool ShowDate, bool ShowLocation) _appearance;
     private SettingsEditorForm? _settingsForm;
@@ -99,15 +102,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // slideshow that replaces the background pauses the rotation instead of being overwritten.
         ApplyMenuTheme();
         _themeWatcher.ColorsChanged += (_, _) => ApplyMenuTheme();
-        _themeWatcher.DesktopChanged += (_, _) =>
-        {
-            _desktopChangedDebounce.Stop();
-            _desktopChangedDebounce.Start();
-        };
+        // Moving, resizing or auto-hiding the taskbar also arrives as a desktop change (SPI_SETWORKAREA);
+        // a monitor being added, removed or resized arrives as a display change.
+        _themeWatcher.DesktopChanged += (_, _) => RestartDesktopDebounce();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         _desktopChangedDebounce.Tick += (_, _) =>
         {
             _desktopChangedDebounce.Stop();
-            CheckDesktopTakenOver();
+            if (!CheckDesktopTakenOver()) RedrawIfScreenLayoutChanged();
         };
         _rescanTimer.Tick += async (_, _) => await RescanAsync(showResult: false);
 
@@ -168,6 +170,28 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         _ = RescanAsync(showResult);
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => RestartDesktopDebounce();
+
+    private void RestartDesktopDebounce()
+    {
+        _desktopChangedDebounce.Stop();
+        _desktopChangedDebounce.Start();
+    }
+
+    /// <summary>
+    /// Redraws the current photos when the taskbar or a monitor moved since they were drawn, so the
+    /// date and place stay above the taskbar. Our own wallpaper changes don't change the layout, so
+    /// this doesn't loop.
+    /// </summary>
+    private void RedrawIfScreenLayoutChanged()
+    {
+        var settings = _services.Settings;
+        if (!settings.ShowDate && !settings.ShowLocation) return;
+        if (_currentPhotos.Count == 0) return;
+        if (WallpaperComposer.CurrentScreenLayout().SequenceEqual(_screenLayout)) return;
+        RedrawCurrentWallpaper();
     }
 
     private void RestartDebounce()
@@ -362,6 +386,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var version = ++_applyVersion;
         var settings = _services.Settings;
         var primary = Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
+        var layout = WallpaperComposer.CurrentScreenLayout();
 
         ComposedWallpaper composed;
         try
@@ -383,6 +408,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             DesktopWallpaper.Apply(composed.Images, composed.Style, monitors);
             _currentPhotos = photos;
             _currentWallpaperFiles = composed.Images;
+            _screenLayout = layout;
             if (settings.WindowsTheme.AccentFromPhoto) UpdateAccentColor(PhotoOnPrimaryMonitor(photos, monitors));
         }
         catch (Exception ex)
@@ -593,6 +619,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _settingsChangedDebounce.Dispose();
             _desktopChangedDebounce.Dispose();
             _themeWatcher.Dispose();
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             _menu.Dispose();
             _settingsWatcher?.Dispose();
             _shutdown.Dispose();
