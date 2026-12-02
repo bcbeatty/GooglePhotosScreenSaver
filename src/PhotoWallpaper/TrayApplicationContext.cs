@@ -24,6 +24,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     /// <summary>The photo on each monitor, left to right. One entry when the same photo is on all monitors.</summary>
     private IReadOnlyList<string> _currentPhotos = Array.Empty<string>();
+
+    private readonly WallpaperComposer _composer;
+    private int _applyVersion;
+
+    /// <summary>The settings that change how the current photos look; a change means redrawing them.</summary>
+    private (Core.Settings.WallpaperStyle Style, bool ShowDate, bool ShowLocation) _appearance;
     private SettingsEditorForm? _settingsForm;
     private bool _paused;
     private bool _scanning;
@@ -34,6 +40,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     public TrayApplicationContext(AppServices services)
     {
         _services = services;
+        _composer = new WallpaperComposer(services.Paths.WallpaperImageDirectory);
+        _appearance = AppearanceOf(services.Settings);
 
         _pauseItem = new ToolStripMenuItem("Pause", null, (_, _) => TogglePause());
         _rescanItem = new ToolStripMenuItem("Rescan folders", null, async (_, _) => await RescanAsync(showResult: true));
@@ -107,6 +115,15 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         StartupRegistration.Apply(_services.Settings.StartWithWindows, Environment.ProcessPath ?? Application.ExecutablePath);
         ApplySchedule();
+
+        // Turning the date/place on or off, or changing the position, redraws what's on screen now.
+        var appearance = AppearanceOf(_services.Settings);
+        if (appearance != _appearance)
+        {
+            _appearance = appearance;
+            RedrawCurrentWallpaper();
+        }
+
         _ = RescanAsync(showResult);
     }
 
@@ -253,26 +270,72 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         // Monitors can be plugged in or out at any time, so look them up on every change.
-        var style = _services.Settings.WallpaperStyle;
         var monitors = WallpaperSetter.GetMonitors();
-        var needed = style == Core.Settings.WallpaperStyle.Span || monitors.Count <= 1 ? 1 : monitors.Count;
-
-        var photos = PickExistingPhotos(needed);
+        var photos = PickExistingPhotos(PhotosNeeded(monitors));
         if (photos.Count > 0)
         {
-            try
-            {
-                WallpaperSetter.Apply(photos, style, monitors);
-                _currentPhotos = photos;
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Failed to set wallpaper: {ex}");
-            }
+            _ = ApplyWallpaperAsync(photos, monitors);
         }
 
         UpdateTooltip();
     }
+
+    private int PhotosNeeded(IReadOnlyList<WallpaperMonitor> monitors) =>
+        _services.Settings.WallpaperStyle == Core.Settings.WallpaperStyle.Span || monitors.Count <= 1 ? 1 : monitors.Count;
+
+    /// <summary>Shows the current photos again with the latest settings, or new ones if the monitor count changed.</summary>
+    private void RedrawCurrentWallpaper()
+    {
+        var monitors = WallpaperSetter.GetMonitors();
+        if (_currentPhotos.Count == PhotosNeeded(monitors) && _currentPhotos.All(File.Exists))
+        {
+            _ = ApplyWallpaperAsync(_currentPhotos, monitors);
+        }
+        else
+        {
+            ShowNextWallpaper(restartTimer: false);
+        }
+    }
+
+    /// <summary>
+    /// Draws the date and place onto each monitor's picture (on a background thread), then hands the
+    /// images to Windows. If a newer change starts meanwhile, this one is dropped.
+    /// </summary>
+    private async Task ApplyWallpaperAsync(IReadOnlyList<string> photos, IReadOnlyList<WallpaperMonitor> monitors)
+    {
+        var version = ++_applyVersion;
+        var settings = _services.Settings;
+        var primary = Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
+
+        ComposedWallpaper composed;
+        try
+        {
+            composed = await Task.Run(() => _composer.Compose(photos, monitors, settings, primary));
+        }
+        catch (Exception ex)
+        {
+            // A photo GDI+ can't draw still makes a good wallpaper without the caption.
+            Debug.WriteLine($"Could not add the caption: {ex}");
+            composed = new ComposedWallpaper(photos, settings.WallpaperStyle);
+        }
+
+        if (version != _applyVersion) return;
+
+        try
+        {
+            WallpaperSetter.Apply(composed.Images, composed.Style, monitors);
+            _currentPhotos = photos;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Failed to set wallpaper: {ex}");
+        }
+
+        UpdateTooltip();
+    }
+
+    private static (Core.Settings.WallpaperStyle, bool, bool) AppearanceOf(Core.Settings.AppSettings settings) =>
+        (settings.WallpaperStyle, settings.ShowDate, settings.ShowLocation);
 
     /// <summary>
     /// Picks one different photo per monitor, skipping files deleted since the last scan.

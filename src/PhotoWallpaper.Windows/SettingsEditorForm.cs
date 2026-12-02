@@ -38,6 +38,8 @@ public sealed class SettingsEditorForm : Form
     private readonly CheckBox _shuffle = new() { Text = "Shuffle (random order, each photo once per cycle)", AutoSize = true };
     private readonly CheckBox _startWithWindows = new() { Text = "Start the wallpaper app when I sign in to Windows", AutoSize = true };
     private readonly NumericUpDown _rescanMinutes = new() { Minimum = 0, Maximum = 10_080, Width = 80 };
+    private readonly CheckBox _showDate = new() { Text = DateText, AutoSize = true };
+    private readonly CheckBox _showLocation = new() { Text = LocationText, AutoSize = true };
 
     // HEIC
     private readonly CheckBox _convertHeic = new() { Text = "Convert HEIC photos to JPG", AutoSize = true };
@@ -47,7 +49,15 @@ public sealed class SettingsEditorForm : Form
     private readonly NumericUpDown _ssSeconds = new() { Minimum = ScreenSaverSettings.MinimumSeconds, Maximum = ScreenSaverSettings.MaximumSeconds, Width = 80 };
     private readonly ComboBox _ssFit = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 260 };
     private readonly CheckBox _ssShuffle = new() { Text = "Shuffle (random order, each photo once per cycle)", AutoSize = true };
-    private readonly CheckBox _ssShowFileName = new() { Text = "Show the file name in the corner of each monitor", AutoSize = true };
+    private readonly CheckBox _ssShowDate = new() { Text = DateText, AutoSize = true };
+    private readonly CheckBox _ssShowLocation = new() { Text = LocationText, AutoSize = true };
+    private readonly CheckBox _ssShowFileName = new() { Text = "Show the file name (above the date)", AutoSize = true };
+
+    private const string DateText = "Show the date the photo was taken (bottom left), e.g. \"July 4, 2023\"";
+    private const string LocationText = "Show where the photo was taken (bottom right), e.g. \"Seattle, Washington\"";
+    private const string CaptionNote =
+        "The date comes from the photo's EXIF data (or the file date if it has none). The place comes from the photo's " +
+        "GPS data and is looked up offline: \"City, State\" in the USA, \"City, Region, Country\" elsewhere.";
 
     private readonly Label _status = new() { AutoSize = true, Dock = DockStyle.Fill, ForeColor = SystemColors.GrayText, Padding = new Padding(0, 6, 0, 0) };
     private readonly Button _ok = new() { Text = "OK", AutoSize = true, MinimumSize = new Size(80, 0) };
@@ -151,6 +161,9 @@ public sealed class SettingsEditorForm : Form
         AddRow(grid, "Rescan folders every:", Flow(_rescanMinutes, Hint("minutes (0 = only when you choose Rescan)")));
         AddRow(grid, "", _shuffle);
         AddRow(grid, "", _startWithWindows);
+        AddRow(grid, "Text on photos:", _showDate);
+        AddRow(grid, "", _showLocation);
+        AddRow(grid, "", Note(CaptionNote));
         page.Controls.Add(grid);
         return page;
     }
@@ -185,6 +198,8 @@ public sealed class SettingsEditorForm : Form
         AddRow(grid, "Change every:", Flow(_ssSeconds, Hint("seconds per photo (separate from the wallpaper)")));
         AddRow(grid, "Photo size:", _ssFit);
         AddRow(grid, "", _ssShuffle);
+        AddRow(grid, "Text on photos:", _ssShowDate);
+        AddRow(grid, "", _ssShowLocation);
         AddRow(grid, "", _ssShowFileName);
         AddRow(grid, "", Note("Each monitor shows a different photo."));
         AddRow(grid, "", Flow(preview, windowsSettings));
@@ -256,6 +271,8 @@ public sealed class SettingsEditorForm : Form
             _rescanMinutes.Value = Math.Clamp(s.RescanMinutes, 0, (int)_rescanMinutes.Maximum);
             _shuffle.Checked = s.Shuffle;
             _startWithWindows.Checked = s.StartWithWindows;
+            _showDate.Checked = s.ShowDate;
+            _showLocation.Checked = s.ShowLocation;
 
             _convertHeic.Checked = s.ConvertHeicToJpg;
             _heicQuality.Value = Math.Clamp(s.HeicJpegQuality, 1, 100);
@@ -264,6 +281,8 @@ public sealed class SettingsEditorForm : Form
             _ssSeconds.Value = Math.Clamp(ss.IntervalSeconds, ScreenSaverSettings.MinimumSeconds, ScreenSaverSettings.MaximumSeconds);
             _ssFit.SelectedIndex = ss.Fit == ScreenSaverFit.Fill ? 1 : 0;
             _ssShuffle.Checked = ss.Shuffle;
+            _ssShowDate.Checked = ss.ShowDate;
+            _ssShowLocation.Checked = ss.ShowLocation;
             _ssShowFileName.Checked = ss.ShowFileName;
         }
         finally
@@ -286,6 +305,8 @@ public sealed class SettingsEditorForm : Form
         s.RescanMinutes = (int)_rescanMinutes.Value;
         s.Shuffle = _shuffle.Checked;
         s.StartWithWindows = _startWithWindows.Checked;
+        s.ShowDate = _showDate.Checked;
+        s.ShowLocation = _showLocation.Checked;
 
         s.ConvertHeicToJpg = _convertHeic.Checked;
         s.HeicJpegQuality = (int)_heicQuality.Value;
@@ -293,6 +314,8 @@ public sealed class SettingsEditorForm : Form
         s.ScreenSaver.IntervalSeconds = (int)_ssSeconds.Value;
         s.ScreenSaver.Fit = _ssFit.SelectedIndex == 1 ? ScreenSaverFit.Fill : ScreenSaverFit.Fit;
         s.ScreenSaver.Shuffle = _ssShuffle.Checked;
+        s.ScreenSaver.ShowDate = _ssShowDate.Checked;
+        s.ScreenSaver.ShowLocation = _ssShowLocation.Checked;
         s.ScreenSaver.ShowFileName = _ssShowFileName.Checked;
         return s;
     }
@@ -316,7 +339,7 @@ public sealed class SettingsEditorForm : Form
             combo.SelectedIndexChanged += changed;
         }
 
-        foreach (var check in new[] { _shuffle, _startWithWindows, _convertHeic, _ssShuffle, _ssShowFileName })
+        foreach (var check in new[] { _shuffle, _startWithWindows, _showDate, _showLocation, _convertHeic, _ssShuffle, _ssShowDate, _ssShowLocation, _ssShowFileName })
         {
             check.CheckedChanged += changed;
         }
