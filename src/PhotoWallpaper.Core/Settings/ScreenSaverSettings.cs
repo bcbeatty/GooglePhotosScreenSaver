@@ -25,7 +25,13 @@ public sealed class ScreenSaverSettings
 
     public ScreenSaverFit Fit { get; set; } = ScreenSaverFit.Fit;
 
-    /// <summary>Show the photo's file name in the corner of each monitor.</summary>
+    /// <summary>Show the date the photo was taken at the bottom left.</summary>
+    public bool ShowDate { get; set; } = true;
+
+    /// <summary>Show where the photo was taken (from its GPS data) at the bottom right.</summary>
+    public bool ShowLocation { get; set; } = true;
+
+    /// <summary>Show the photo's file name above the date.</summary>
     public bool ShowFileName { get; set; }
 
     /// <summary>The interval clamped to the supported range.</summary>

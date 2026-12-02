@@ -4,6 +4,18 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **Date and place on photos**, for both the wallpaper and the screen saver (on by default; `showDate`, `showLocation`, `screenSaver.showDate`, `screenSaver.showLocation`, and **Text on photos** in the settings window):
+  - Bottom left: the date the photo was taken, as "Month day, year" (e.g. "July 4, 2023"), from EXIF, or from the file's date if the photo has none.
+  - Bottom right: where it was taken, from the photo's GPS: "City, State" in the USA, "City, Region, Country" elsewhere. It's looked up offline in a built-in list of about 144,000 GeoNames places, and bigger cities count for more so a photo in Manhattan isn't named after a town across the river. Photo locations are never sent anywhere.
+  - The wallpaper app draws each monitor's picture at that monitor's exact resolution, with the caption, and hands that image to Windows, so the text is never cropped and is the same size on every monitor. With Span, the date goes on the leftmost monitor and the place on the rightmost.
+- `THIRD-PARTY-NOTICES.md`, crediting GeoNames (CC BY 4.0) and the libraries used.
+
+### Changed
+
+- The screen saver's file-name caption now sits above the date instead of in the corner by itself.
+
 ## [0.2.0] - 2026-12-01
 
 ### Added

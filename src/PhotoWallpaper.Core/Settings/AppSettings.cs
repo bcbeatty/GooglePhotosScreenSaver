@@ -52,6 +52,12 @@ public sealed class AppSettings
     /// <summary>Minutes between automatic rescans of the folders for added or removed photos. 0 disables it.</summary>
     public int RescanMinutes { get; set; } = 60;
 
+    /// <summary>Show the date the photo was taken at the bottom left of the wallpaper.</summary>
+    public bool ShowDate { get; set; } = true;
+
+    /// <summary>Show where the photo was taken (from its GPS data) at the bottom right of the wallpaper.</summary>
+    public bool ShowLocation { get; set; } = true;
+
     /// <summary>
     /// When true, a HEIC/HEIF photo with no JPG of the same name in its folder is converted to a JPG
     /// next to the original after each scan, so it can be used as a wallpaper.
