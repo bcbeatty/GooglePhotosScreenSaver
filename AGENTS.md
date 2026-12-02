@@ -32,7 +32,7 @@ dotnet build PhotoWallpaper.sln -c Release
 dotnet test PhotoWallpaper.sln -c Release
 ```
 
-CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .NET 8 SDK, then publishes all three apps. Keep the build at zero warnings, including the xUnit analyzers (use `async` tests instead of `Task.Wait()` / `.Result`).
+CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .NET 8 SDK, then publishes all three apps. On pull requests, `.github/workflows/pr-checks.yml` also runs the **Changelog and version** check (see Pull requests). Keep the build at zero warnings, including the xUnit analyzers (use `async` tests instead of `Task.Wait()` / `.Result`).
 
 ## Rules for the settings file
 
@@ -65,6 +65,14 @@ CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .N
 ## Pull requests
 
 **Every pull request updates the changelog and increases the version.** Do both in a commit on the pull request's branch before you create it. If you add commits to an open pull request, update its changelog section to match before pushing them.
+
+The **Changelog and version** check (`.github/workflows/pr-checks.yml`, running `tools/ci/check_pull_request.py`) fails a pull request that breaks these rules. It reruns when the title or description is edited. It can't tell whether every change has an entry, so step 1.1 is still up to you. Run it before creating the pull request:
+
+```bash
+git fetch origin main
+python3 tools/ci/check_pull_request.py --base origin/main --title "Your title (vX.Y.Z)"
+python3 -m unittest discover -s tools/ci   # after changing the check itself
+```
 
 ### 1. Update `doc/CHANGELOG.md` (always)
 

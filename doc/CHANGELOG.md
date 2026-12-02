@@ -26,6 +26,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - The wallpaper app tracks the captioned images it hands to Windows, so the "Windows took over the desktop" check doesn't mistake them for another app's pictures.
 - `tools/geodata/build_places.py` rebuilds the built-in place list (`src/PhotoWallpaper.Core/Geo/places.tsv.gz`) from GeoNames data.
 - `AGENTS.md` now requires every pull request to update this changelog (including internal-only changes like these) and to increase the version.
+- A new **Changelog and version** check on pull requests (`.github/workflows/pr-checks.yml`, running `tools/ci/check_pull_request.py`) enforces that rule. It fails if the version isn't higher than the target branch's, the changelog is unchanged, the new version has no dated section with entries, entries are left under Unreleased, the compare links weren't updated, or the version isn't named in the pull request's title or description. The check has its own tests in `tools/ci`. `.gitignore` now also ignores Python's `__pycache__` folders.
 - New tests cover the place lookup, caption formatting, reading EXIF dates and GPS, the "Windows took over" check with captions, and the new HEIC defaults.
 
 ## [0.2.0] - 2026-12-01

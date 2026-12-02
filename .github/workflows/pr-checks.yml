@@ -1,0 +1,37 @@
+name: pr-checks
+
+# Enforces the "Pull requests" rules in AGENTS.md: every pull request updates doc/CHANGELOG.md
+# and increases the version in Directory.Build.props.
+on:
+  pull_request:
+    # "edited" re-runs the check when the title or description changes (they must name the version).
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  changelog-and-version:
+    name: Changelog and version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Test the check itself
+        run: python -m unittest discover -s tools/ci
+
+      - name: Check the changelog and version
+        env:
+          # Passed as environment variables, never pasted into the script, so their text can't run as commands.
+          BASE_REF: ${{ github.base_ref }}
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          git fetch --no-tags origin "$BASE_REF"
+          python tools/ci/check_pull_request.py --base "origin/$BASE_REF"
