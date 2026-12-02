@@ -130,9 +130,9 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
   "rescanMinutes": 60,
   "showDate": true,
   "showLocation": true,
-  "convertHeicToJpg": false,
+  "convertHeicToJpg": true,
   "heicJpegQuality": 90,
-  "heicConvertToTempFolder": false,
+  "heicConvertToTempFolder": true,
   "screenSaver": {
     "intervalSeconds": 10,
     "shuffle": true,
@@ -158,9 +158,9 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
 | `startWithWindows` | Adds the app to your Windows startup list. |
 | `rescanMinutes` | How often to rescan the folders for changes. `0` turns it off (use **Rescan folders** instead). |
 | `showDate`, `showLocation` | Show the date taken (bottom left) and the place (bottom right) on the wallpaper. |
-| `convertHeicToJpg` | `true` to convert HEIC/HEIF photos that have no JPG of the same name. Off by default because it writes new files into your photo folders. |
+| `convertHeicToJpg` | Convert HEIC/HEIF photos that have no JPG of the same name, so the wallpaper can use them. On by default. |
 | `heicJpegQuality` | JPEG quality for converted photos, `1`-`100`. |
-| `heicConvertToTempFolder` | `true` to save converted JPGs in `%TEMP%\PhotoWallpaper\ConvertedHeic` instead of next to the HEIC. |
+| `heicConvertToTempFolder` | Save converted JPGs in `%TEMP%\PhotoWallpaper\ConvertedHeic` (on by default, so your photo folders aren't touched). `false` saves them next to the HEIC instead. |
 | `screenSaver.intervalSeconds` | Screen saver speed: seconds per photo, `2`-`3600`. |
 | `screenSaver.shuffle` | Random or in-order for the screen saver. |
 | `screenSaver.fit` | `Fit` (whole photo) or `Fill` (crop to fill the screen). |
@@ -176,19 +176,21 @@ Backslashes in JSON paths must be doubled (`\\`).
 
 ## HEIC photos
 
-Windows can't use HEIC/HEIF files (the iPhone's default format) as wallpaper. With **Convert HEIC photos to JPG** turned on (`convertHeicToJpg`), each scan:
+Windows can't use HEIC/HEIF files (the iPhone's default format) as wallpaper, so the app converts them to JPG. This is **on by default** (`convertHeicToJpg`), and by default the JPGs go to a **Temp folder** (`heicConvertToTempFolder`), so your photo folders are never written to. Each scan:
 
 1. Finds every `.heic` / `.heif` file in the folders and their subfolders.
-2. Checks whether a `.jpg` or `.jpeg` with the same name exists in the same folder, e.g. `IMG_0001.HEIC` → `IMG_0001.jpg`.
-3. When the scan finishes, converts each HEIC that has no JPG into `IMG_0001.jpg` **next to the original**, and adds the new JPGs to the rotation.
+2. Checks whether a `.jpg` or `.jpeg` with the same name exists in the same folder, e.g. `IMG_0001.HEIC` → `IMG_0001.jpg`. If one does, the HEIC is skipped.
+3. When the scan finishes, converts each HEIC that has no JPG and adds the new JPGs to the rotation. The JPGs are saved in `%TEMP%\PhotoWallpaper\ConvertedHeic`, or next to the original if you turn off the Temp folder option.
 
 Details:
 
 - The original HEIC is never changed or deleted, and an existing JPG is never overwritten.
 - Converted files keep the HEIC's modified date, so photo tools still sort them correctly.
 - Conversion uses [Magick.NET](https://github.com/dlemstra/Magick.NET) (ImageMagick with libheif built in), so you don't need Microsoft's "HEIF Image Extensions" installed.
-- You need write access to the photo folders, unless you use the Temp folder option below. A file that fails to convert is reported once and isn't retried until it changes.
-- **Save converted JPGs in a Temp folder** (`heicConvertToTempFolder`) keeps your photo folders untouched. JPGs go to `%TEMP%\PhotoWallpaper\ConvertedHeic` instead, one subfolder per photo so same-named files from different folders don't clash. Before converting, the app checks that folder and reuses a JPG made from the current version of the HEIC. The wallpaper and the screen saver show the converted JPGs from there. If Windows cleans up the Temp folder, the photos are just converted again.
+- A file that fails to convert is reported once and isn't retried until it changes.
+- **The Temp folder** (`heicConvertToTempFolder`, the default) keeps your photo folders untouched. Each JPG gets its own subfolder in `%TEMP%\PhotoWallpaper\ConvertedHeic` so same-named files from different folders don't clash. Before converting, the app checks that folder and reuses a JPG made from the current version of the HEIC. The wallpaper and the screen saver show the converted JPGs from there. If Windows cleans up the Temp folder, the photos are just converted again.
+- **Next to the original** (turn off **Save converted JPGs in a Temp folder**) keeps the JPGs permanently with your photos, where other programs can use them too. This needs write access to the photo folders.
+- To turn conversion off completely, untick **Convert HEIC photos to JPG**. The screen saver still shows HEIC photos directly either way.
 - While conversion runs, the tray tooltip shows progress (`converting HEIC 12/40`). After the first run only new photos are converted.
 
 ## Project layout

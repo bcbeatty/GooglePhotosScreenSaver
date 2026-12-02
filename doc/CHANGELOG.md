@@ -15,6 +15,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Changed
 
 - The screen saver's file-name caption now sits above the date instead of in the corner by itself.
+- **HEIC to JPG conversion is now on by default, saving to the Temp folder** (`convertHeicToJpg` and `heicConvertToTempFolder` both default to `true`), so iPhone photos show up as wallpaper without any setup and without writing to your photo folders. This applies to new installs and to settings files that don't mention these options. A settings file that already has them keeps its values.
 
 ## [0.2.0] - 2026-12-01
 
