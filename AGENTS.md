@@ -59,5 +59,20 @@ CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .N
 - HEIC conversion never overwrites an existing JPG and never touches the original HEIC. Preserve that.
 - The screen saver must exit on any key, click, or mouse movement beyond a small threshold, and must not write to the photo folders.
 - Build output (`publish/`, `publish-scr/`, `bin/`, `obj/`) is ignored; don't commit it.
-- Add an entry under **Unreleased** in `doc/CHANGELOG.md` for any user-visible change.
-- The version for every project is set once, in `Directory.Build.props`. Releases are tagged `vX.Y.Z`.
+- Add an entry under **Unreleased** in `doc/CHANGELOG.md` for any user-visible change while you work. When you create a pull request, those entries move into the new version's section (see Versioning).
+
+## Versioning
+
+The version for every project is set once, in `Directory.Build.props`. Releases are tagged `vX.Y.Z`.
+
+**Every pull request increases the version.** When you create a pull request, include these in a commit on its branch:
+
+1. **Bump `<Version>` in `Directory.Build.props`**, following [Semantic Versioning](https://semver.org/). While the version is `0.x`:
+   - **Minor** (`0.2.0` → `0.3.0`): new features, changed behaviour or defaults, new settings, or anything that changes `settings.json`.
+   - **Patch** (`0.2.0` → `0.2.1`): bug fixes, documentation, tests, build or internal changes only.
+   - From `1.0.0` on, a change that breaks existing settings files or removes a feature is a **major** bump.
+2. **Move the Unreleased entries in `doc/CHANGELOG.md`** into a new `## [X.Y.Z] - YYYY-MM-DD` section, using today's date, and leave an empty `## [Unreleased]` heading above it. A pull request with no user-visible change still gets a section, with a one-line entry such as "Internal changes only."
+3. **Update the compare links** at the bottom of the changelog: `[Unreleased]` compares `vX.Y.Z...HEAD`, and a new `[X.Y.Z]` link compares the previous tag with `vX.Y.Z`.
+4. **Name the version** in the pull request title or description, e.g. "(v0.3.0)".
+
+If `main`'s version changes before your pull request merges (another one merged first), bump again from `main`'s new version and rename your changelog section to match. Tagging `vX.Y.Z` happens after the merge, on `main`.

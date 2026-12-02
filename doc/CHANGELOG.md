@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-02
+
 ### Added
 
 - **Date and place on photos**, for both the wallpaper and the screen saver (on by default; `showDate`, `showLocation`, `screenSaver.showDate`, `screenSaver.showLocation`, and **Text on photos** in the settings window):
@@ -56,6 +58,7 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/releases/tag/v0.1.0
