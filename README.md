@@ -5,7 +5,23 @@ Two Windows apps, written in C#, that show photos from the same list of local fo
 - **Photo Wallpaper**: a tray app that changes the desktop background on an interval you choose.
 - **Photo Screen Saver**: a Windows screen saver (`PhotoScreenSaver.scr`) with its own speed setting.
 
-Both are **multi-monitor aware: each monitor shows a different photo.** One settings window (**Photo Wallpaper Settings**) edits the configuration for both.
+Both are **multi-monitor aware: each monitor shows a different photo.** Both can show **when and where each photo was taken**: the date at the bottom left and the place at the bottom right. One settings window (**Photo Wallpaper Settings**) edits the configuration for both.
+
+## Date and place on photos
+
+Both the wallpaper and the screen saver can write two lines on each photo:
+
+| Bottom left | Bottom right |
+|---|---|
+| The date the photo was taken, e.g. **July 4, 2023** | Where it was taken: **Seattle, Washington** in the USA, or **Paris, Ile-de-France, France** elsewhere |
+
+- **The date** comes from the photo's EXIF "date taken". If the photo has none (scans, screenshots, some edited files), the file's own date is used instead: the earlier of created and modified, because copying a file resets "created".
+- **The place** comes from the photo's GPS position. It's looked up **offline** against a built-in list of about 144,000 towns and cities (GeoNames, every place with 1,000+ people), so your photos' locations are never sent anywhere. Photos without GPS simply show no place. Bigger cities count for more, so a photo taken in Manhattan says "Manhattan, New York" rather than naming a closer small town across the river.
+- **Limitations:** the lookup finds the nearest town, so a photo in a national park shows the nearest town to it, and the lookup ignores borders, so a photo right on a border can show the town on the other side. Place names are in plain English letters, e.g. "Zurich" rather than "Zürich".
+- **Turning it off:** use **Text on photos** on the Wallpaper and Screen saver pages of the settings window (`showDate`, `showLocation`). It's on by default.
+- **Appearance:** white text with a dark outline, sized to the screen (about 1/40 of its height), so it's readable on any photo and the same size on 1080p and 4K.
+
+**How the wallpaper does it:** Windows can only show an image file, so with text turned on, the app draws each monitor's picture itself, at that monitor's exact resolution, with the picture position applied. It saves the result to `%LocalAppData%\PhotoWallpaper\cache\wallpaper\` and gives that to Windows. This means the text is never cropped by Fill and is the same size on every monitor. With **Span**, one picture covers all monitors: the date goes on the leftmost and the place on the rightmost. Your original photos are never changed.
 
 ## Wallpaper features
 
@@ -27,7 +43,7 @@ Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`,
 - Its **own speed**: 2 to 3600 seconds per photo (default 10), separate from the wallpaper's interval.
 - Opens one full-screen window per monitor, and each monitor shows a **different photo** at the same time.
 - **Fit** (whole photo, black bars) or **Fill** (fills the screen, crops the edges).
-- Shuffle or in order, and an optional file-name caption.
+- Shuffle or in order. Shows the date taken and the place on each photo, and optionally the file name.
 - Follows the EXIF rotation from cameras and phones.
 - HEIC photos with no JPG are shown directly. They're decoded in memory, and nothing is written to your folders.
 - Works in the small preview in Windows' Screen Saver Settings, and its **Settings...** button opens the screen saver's options.
@@ -112,13 +128,17 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
   "shuffle": true,
   "startWithWindows": false,
   "rescanMinutes": 60,
-  "convertHeicToJpg": false,
+  "showDate": true,
+  "showLocation": true,
+  "convertHeicToJpg": true,
   "heicJpegQuality": 90,
-  "heicConvertToTempFolder": false,
+  "heicConvertToTempFolder": true,
   "screenSaver": {
     "intervalSeconds": 10,
     "shuffle": true,
     "fit": "Fit",
+    "showDate": true,
+    "showLocation": true,
     "showFileName": false
   },
   "windowsTheme": {
@@ -137,13 +157,15 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
 | `shuffle` | `true` for random order, `false` for alphabetical by path. |
 | `startWithWindows` | Adds the app to your Windows startup list. |
 | `rescanMinutes` | How often to rescan the folders for changes. `0` turns it off (use **Rescan folders** instead). |
-| `convertHeicToJpg` | `true` to convert HEIC/HEIF photos that have no JPG of the same name. Off by default because it writes new files into your photo folders. |
+| `showDate`, `showLocation` | Show the date taken (bottom left) and the place (bottom right) on the wallpaper. |
+| `convertHeicToJpg` | Convert HEIC/HEIF photos that have no JPG of the same name, so the wallpaper can use them. On by default. |
 | `heicJpegQuality` | JPEG quality for converted photos, `1`-`100`. |
-| `heicConvertToTempFolder` | `true` to save converted JPGs in `%TEMP%\PhotoWallpaper\ConvertedHeic` instead of next to the HEIC. |
+| `heicConvertToTempFolder` | Save converted JPGs in `%TEMP%\PhotoWallpaper\ConvertedHeic` (on by default, so your photo folders aren't touched). `false` saves them next to the HEIC instead. |
 | `screenSaver.intervalSeconds` | Screen saver speed: seconds per photo, `2`-`3600`. |
 | `screenSaver.shuffle` | Random or in-order for the screen saver. |
 | `screenSaver.fit` | `Fit` (whole photo) or `Fill` (crop to fill the screen). |
-| `screenSaver.showFileName` | Show the file name in the corner of each monitor. |
+| `screenSaver.showDate`, `screenSaver.showLocation` | The same, for the screen saver. |
+| `screenSaver.showFileName` | Show the file name above the date. |
 | `windowsTheme.appearance` | `System` (follow Windows' app mode), `Light` or `Dark`, for the settings window and tray menu. |
 | `windowsTheme.accentFromPhoto` | `true` to set the Windows accent color from the photo on the main monitor after each change. |
 | `windowsTheme.pauseWhenWindowsChangesWallpaper` | `true` to pause when a Windows theme, Windows' slideshow or another app changes the background. |
@@ -154,19 +176,21 @@ Backslashes in JSON paths must be doubled (`\\`).
 
 ## HEIC photos
 
-Windows can't use HEIC/HEIF files (the iPhone's default format) as wallpaper. With **Convert HEIC photos to JPG** turned on (`convertHeicToJpg`), each scan:
+Windows can't use HEIC/HEIF files (the iPhone's default format) as wallpaper, so the app converts them to JPG. This is **on by default** (`convertHeicToJpg`), and by default the JPGs go to a **Temp folder** (`heicConvertToTempFolder`), so your photo folders are never written to. Each scan:
 
 1. Finds every `.heic` / `.heif` file in the folders and their subfolders.
-2. Checks whether a `.jpg` or `.jpeg` with the same name exists in the same folder, e.g. `IMG_0001.HEIC` → `IMG_0001.jpg`.
-3. When the scan finishes, converts each HEIC that has no JPG into `IMG_0001.jpg` **next to the original**, and adds the new JPGs to the rotation.
+2. Checks whether a `.jpg` or `.jpeg` with the same name exists in the same folder, e.g. `IMG_0001.HEIC` → `IMG_0001.jpg`. If one does, the HEIC is skipped.
+3. When the scan finishes, converts each HEIC that has no JPG and adds the new JPGs to the rotation. The JPGs are saved in `%TEMP%\PhotoWallpaper\ConvertedHeic`, or next to the original if you turn off the Temp folder option.
 
 Details:
 
 - The original HEIC is never changed or deleted, and an existing JPG is never overwritten.
 - Converted files keep the HEIC's modified date, so photo tools still sort them correctly.
 - Conversion uses [Magick.NET](https://github.com/dlemstra/Magick.NET) (ImageMagick with libheif built in), so you don't need Microsoft's "HEIF Image Extensions" installed.
-- You need write access to the photo folders, unless you use the Temp folder option below. A file that fails to convert is reported once and isn't retried until it changes.
-- **Save converted JPGs in a Temp folder** (`heicConvertToTempFolder`) keeps your photo folders untouched. JPGs go to `%TEMP%\PhotoWallpaper\ConvertedHeic` instead, one subfolder per photo so same-named files from different folders don't clash. Before converting, the app checks that folder and reuses a JPG made from the current version of the HEIC. The wallpaper and the screen saver show the converted JPGs from there. If Windows cleans up the Temp folder, the photos are just converted again.
+- A file that fails to convert is reported once and isn't retried until it changes.
+- **The Temp folder** (`heicConvertToTempFolder`, the default) keeps your photo folders untouched. Each JPG gets its own subfolder in `%TEMP%\PhotoWallpaper\ConvertedHeic` so same-named files from different folders don't clash. Before converting, the app checks that folder and reuses a JPG made from the current version of the HEIC. The wallpaper and the screen saver show the converted JPGs from there. If Windows cleans up the Temp folder, the photos are just converted again.
+- **Next to the original** (turn off **Save converted JPGs in a Temp folder**) keeps the JPGs permanently with your photos, where other programs can use them too. This needs write access to the photo folders.
+- To turn conversion off completely, untick **Convert HEIC photos to JPG**. The screen saver still shows HEIC photos directly either way.
 - While conversion runs, the tray tooltip shows progress (`converting HEIC 12/40`). After the first run only new photos are converted.
 
 ## Project layout
@@ -174,11 +198,17 @@ Details:
 ```text
 src/PhotoWallpaper.Core         Cross-platform logic: settings, folder scanning, HEIC conversion,
                                 rotation order (one distinct photo per monitor), screen saver arguments,
-                                theme colors, accent picking, .theme files, wallpaper ownership checks
-src/PhotoWallpaper.Windows      Shared WinForms pieces: the settings window, the folder list editor, startup registration,
-                                per-monitor wallpaper (IDesktopWallpaper), Windows colors and theming
+                                theme colors, accent picking, .theme files, wallpaper ownership checks,
+                                photo date/GPS reading and offline place lookup (Geo/places.tsv.gz)
+src/PhotoWallpaper.Windows      Shared WinForms pieces: the settings window, folder list editor, startup registration,
+                                per-monitor wallpaper (IDesktopWallpaper), Windows colors and theming,
+                                photo renderer and caption drawing
 src/PhotoWallpaper.Settings     Standalone settings app (PhotoWallpaperSettings.exe)
 src/PhotoWallpaper              Wallpaper tray app: timers, rescans, stepping aside for Windows themes
 src/PhotoWallpaper.ScreenSaver  Screen saver: /s, /p and /c modes, one window per monitor
 tests/PhotoWallpaper.Tests  xUnit tests for the core (run on any OS: dotnet test)
 ```
+
+## Credits
+
+Place names come from [GeoNames](https://www.geonames.org/) (CC BY 4.0). See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for details. To rebuild the place list, run `tools/geodata/build_places.py` (instructions are at the top of the script).

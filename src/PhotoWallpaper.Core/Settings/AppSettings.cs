@@ -52,11 +52,18 @@ public sealed class AppSettings
     /// <summary>Minutes between automatic rescans of the folders for added or removed photos. 0 disables it.</summary>
     public int RescanMinutes { get; set; } = 60;
 
+    /// <summary>Show the date the photo was taken at the bottom left of the wallpaper.</summary>
+    public bool ShowDate { get; set; } = true;
+
+    /// <summary>Show where the photo was taken (from its GPS data) at the bottom right of the wallpaper.</summary>
+    public bool ShowLocation { get; set; } = true;
+
     /// <summary>
     /// When true, a HEIC/HEIF photo with no JPG of the same name in its folder is converted to a JPG
-    /// next to the original after each scan, so it can be used as a wallpaper.
+    /// after each scan, so it can be used as a wallpaper. On by default; with
+    /// <see cref="HeicConvertToTempFolder"/> (also on by default) nothing is written to the photo folders.
     /// </summary>
-    public bool ConvertHeicToJpg { get; set; }
+    public bool ConvertHeicToJpg { get; set; } = true;
 
     /// <summary>JPEG quality (1-100) for converted HEIC photos.</summary>
     public int HeicJpegQuality { get; set; } = 90;
@@ -65,8 +72,9 @@ public sealed class AppSettings
     /// When true, converted JPGs are saved in a folder inside the user's Temp folder
     /// (<see cref="Conversion.HeicOutput.DefaultTempFolder"/>) instead of next to the HEIC, so nothing is
     /// written to the photo folders. The wallpaper and the screen saver use the JPGs from there.
+    /// On by default; turn it off to keep the JPGs next to the HEIC photos instead.
     /// </summary>
-    public bool HeicConvertToTempFolder { get; set; }
+    public bool HeicConvertToTempFolder { get; set; } = true;
 
     private ScreenSaverSettings _screenSaver = new();
 

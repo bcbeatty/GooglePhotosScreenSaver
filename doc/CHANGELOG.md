@@ -1,8 +1,34 @@
 # Changelog
 
-All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The version number is set in `Directory.Build.props`.
+All notable changes to this project are recorded here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow [Semantic Versioning](https://semver.org/). The version number is set in `Directory.Build.props`. Every pull request adds a section here. Changes users can't see (tests, build, tooling, contributor docs) are listed under **Internal**.
 
 ## [Unreleased]
+
+## [0.3.0] - 2026-12-02
+
+### Added
+
+- **Date and place on photos**, for both the wallpaper and the screen saver (on by default; `showDate`, `showLocation`, `screenSaver.showDate`, `screenSaver.showLocation`, and **Text on photos** in the settings window):
+  - Bottom left: the date the photo was taken, as "Month day, year" (e.g. "July 4, 2023"), from EXIF, or from the file's date if the photo has none.
+  - Bottom right: where it was taken, from the photo's GPS: "City, State" in the USA, "City, Region, Country" elsewhere. It's looked up offline in a built-in list of about 144,000 GeoNames places, and bigger cities count for more so a photo in Manhattan isn't named after a town across the river. Photo locations are never sent anywhere.
+  - The wallpaper app draws each monitor's picture at that monitor's exact resolution, with the caption, and hands that image to Windows, so the text is never cropped and is the same size on every monitor. With Span, the date goes on the leftmost monitor and the place on the rightmost.
+  - On the wallpaper, the date and place sit above the Windows taskbar, inside the area it leaves free, wherever it is docked (with an auto-hiding taskbar they stay at the screen's edge). When the taskbar is moved, resized or set to auto-hide, or a monitor is added, removed or resized, the wallpaper is redrawn with the same photos so the text follows.
+- `THIRD-PARTY-NOTICES.md`, crediting GeoNames (CC BY 4.0) and the libraries used.
+
+### Changed
+
+- The screen saver's file-name caption now sits above the date instead of in the corner by itself.
+- **HEIC to JPG conversion is now on by default, saving to the Temp folder** (`convertHeicToJpg` and `heicConvertToTempFolder` both default to `true`), so iPhone photos show up as wallpaper without any setup and without writing to your photo folders. This applies to new installs and to settings files that don't mention these options. A settings file that already has them keeps its values.
+
+### Internal
+
+- New dependency: [MetadataExtractor](https://github.com/drewnoakes/metadata-extractor-dotnet) (Apache 2.0) reads the date taken and GPS position from photos.
+- The photo renderer moved from the screen saver into the shared `PhotoWallpaper.Windows` library, so the wallpaper app can use it too.
+- The wallpaper app tracks the captioned images it hands to Windows, so the "Windows took over the desktop" check doesn't mistake them for another app's pictures.
+- `tools/geodata/build_places.py` rebuilds the built-in place list (`src/PhotoWallpaper.Core/Geo/places.tsv.gz`) from GeoNames data.
+- `AGENTS.md` now requires every pull request to update this changelog (including internal-only changes like these) and to increase the version.
+- A new **Changelog and version** check on pull requests (`.github/workflows/pr-checks.yml`, running `tools/ci/check_pull_request.py`) enforces that rule. It fails if the version isn't higher than the target branch's, the changelog is unchanged, the new version has no dated section with entries, entries are left under Unreleased, the compare links weren't updated, or the version isn't named in the pull request's title or description. The check has its own tests in `tools/ci`. `.gitignore` now also ignores Python's `__pycache__` folders.
+- New tests cover the place lookup, caption formatting, reading EXIF dates and GPS, the "Windows took over" check with captions, and the new HEIC defaults.
 
 ## [0.2.0] - 2026-12-01
 
@@ -43,6 +69,7 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/releases/tag/v0.1.0

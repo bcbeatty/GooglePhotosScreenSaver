@@ -32,7 +32,7 @@ dotnet build PhotoWallpaper.sln -c Release
 dotnet test PhotoWallpaper.sln -c Release
 ```
 
-CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .NET 8 SDK, then publishes all three apps. Keep the build at zero warnings, including the xUnit analyzers (use `async` tests instead of `Task.Wait()` / `.Result`).
+CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .NET 8 SDK, then publishes all three apps. On pull requests, `.github/workflows/pr-checks.yml` also runs the **Changelog and version** check (see Pull requests). Keep the build at zero warnings, including the xUnit analyzers (use `async` tests instead of `Task.Wait()` / `.Result`).
 
 ## Rules for the settings file
 
@@ -59,5 +59,41 @@ CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .N
 - HEIC conversion never overwrites an existing JPG and never touches the original HEIC. Preserve that.
 - The screen saver must exit on any key, click, or mouse movement beyond a small threshold, and must not write to the photo folders.
 - Build output (`publish/`, `publish-scr/`, `bin/`, `obj/`) is ignored; don't commit it.
-- Add an entry under **Unreleased** in `doc/CHANGELOG.md` for any user-visible change.
+- Add an entry under **Unreleased** in `doc/CHANGELOG.md` for each change as you work. When you create a pull request, those entries move into the new version's section (see Pull requests).
 - The version for every project is set once, in `Directory.Build.props`. Releases are tagged `vX.Y.Z`.
+
+## Pull requests
+
+**Every pull request updates the changelog and increases the version.** Do both in a commit on the pull request's branch before you create it. If you add commits to an open pull request, update its changelog section to match before pushing them.
+
+The **Changelog and version** check (`.github/workflows/pr-checks.yml`, running `tools/ci/check_pull_request.py`) fails a pull request that breaks these rules. It reruns when the title or description is edited. It can't tell whether every change has an entry, so step 1.1 is still up to you. Run it before creating the pull request:
+
+```bash
+git fetch origin main
+python3 tools/ci/check_pull_request.py --base origin/main --title "Your title (vX.Y.Z)"
+python3 -m unittest discover -s tools/ci   # after changing the check itself
+```
+
+### 1. Update `doc/CHANGELOG.md` (always)
+
+No pull request is exempt, including ones that only touch docs, tests, the build or this file.
+
+1. **Check what the pull request contains**, not just what you remember changing: `git log origin/main..HEAD` and `git diff --stat origin/main...HEAD`. Every change in that list needs an entry.
+2. **Write the entries** in a new `## [X.Y.Z] - YYYY-MM-DD` section (the new version from step 2 below, today's date), under the [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) headings that apply:
+   - `### Added`, `### Changed`, `### Deprecated`, `### Removed`, `### Fixed`, `### Security` for anything a user of the apps can notice;
+   - `### Internal` for changes users can't see: tests, build and CI, tooling, dependencies, refactoring, and contributor docs such as this file.
+3. **Write for the reader of the changelog:** say what changed and why it matters, in plain language. Name new or changed settings by their `settings.json` key and say what their default is. Mention anything a user must do, such as a setting an existing settings file keeps.
+4. **Move any entries already under `## [Unreleased]`** into the new section, and leave an empty `## [Unreleased]` heading above it.
+5. **Update the compare links** at the bottom: `[Unreleased]` compares `vX.Y.Z...HEAD`, and a new `[X.Y.Z]` link compares the previous tag with `vX.Y.Z`.
+
+### 2. Increase the version in `Directory.Build.props`
+
+Bump `<Version>` following [Semantic Versioning](https://semver.org/). While the version is `0.x`:
+
+- **Minor** (`0.2.0` → `0.3.0`): new features, changed behaviour or defaults, new settings, or anything that changes `settings.json`.
+- **Patch** (`0.2.0` → `0.2.1`): bug fixes, documentation, tests, build or internal changes only.
+- From `1.0.0` on, a change that breaks existing settings files or removes a feature is a **major** bump.
+
+Name the version in the pull request title or description, e.g. "(v0.3.0)".
+
+If `main`'s version changes before your pull request merges (another one merged first), bump again from `main`'s new version and rename your changelog section to match. Tagging `vX.Y.Z` happens after the merge, on `main`.

@@ -1,5 +1,7 @@
 using System.Diagnostics;
+using PhotoWallpaper.Core.Captions;
 using PhotoWallpaper.Core.Settings;
+using PhotoWallpaper.Windows;
 
 namespace PhotoWallpaper.ScreenSaver;
 
@@ -8,11 +10,13 @@ namespace PhotoWallpaper.ScreenSaver;
 /// </summary>
 internal sealed class PhotoWindow : Form
 {
+    /// <summary>Shared by all monitor windows so each photo's metadata is read only once.</summary>
+    private static readonly PhotoCaptionProvider Captions = new();
+
     private readonly ScreenSaverSettings _settings;
     private readonly Rectangle _screenBounds;
     private readonly IntPtr _previewParent;
     private Bitmap? _photo;
-    private string? _photoPath;
     private string? _message;
     private int _requestVersion;
 
@@ -79,10 +83,14 @@ internal sealed class PhotoWindow : Form
     {
         var version = ++_requestVersion;
         var size = ClientSize;
+
+        // The little preview box in Screen Saver Settings is too small for text.
+        var withCaption = !IsPreview && size.Height >= 300;
+        var settings = _settings;
         Bitmap? rendered;
         try
         {
-            rendered = await Task.Run(() => PhotoRenderer.Render(path, size, _settings.Fit));
+            rendered = await Task.Run(() => Render(path, size, settings, withCaption));
         }
         catch (Exception ex)
         {
@@ -98,7 +106,6 @@ internal sealed class PhotoWindow : Form
 
         var old = _photo;
         _photo = rendered;
-        _photoPath = path;
         _message = null;
         old?.Dispose();
         Invalidate();
@@ -128,22 +135,24 @@ internal sealed class PhotoWindow : Form
             TextRenderer.DrawText(g, _message, Font, ClientRectangle, Color.Gainsboro,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.WordBreak);
         }
-        else if (_settings.ShowFileName && _photoPath != null && !IsPreview)
-        {
-            DrawCaption(g, Path.GetFileName(_photoPath));
-        }
     }
 
-    private void DrawCaption(Graphics g, string text)
+    /// <summary>
+    /// Draws the photo at the window's size with the caption baked in: date bottom left,
+    /// place bottom right, and the file name above the date if that option is on.
+    /// </summary>
+    private static Bitmap Render(string path, Size size, ScreenSaverSettings settings, bool withCaption)
     {
-        using var font = new Font(FontFamily.GenericSansSerif, Math.Max(10, ClientSize.Height / 70f), FontStyle.Regular, GraphicsUnit.Pixel);
-        var size = TextRenderer.MeasureText(g, text, font);
-        var margin = (int)font.Size;
-        var location = new Point(margin, ClientSize.Height - size.Height - margin);
+        var layout = settings.Fit == ScreenSaverFit.Fill ? PhotoLayout.Fill : PhotoLayout.Fit;
+        var bitmap = PhotoRenderer.Render(path, size, layout);
+        if (!withCaption) return bitmap;
 
-        // Shadow so the text stays readable on light photos.
-        TextRenderer.DrawText(g, text, font, location with { X = location.X + 2, Y = location.Y + 2 }, Color.Black);
-        TextRenderer.DrawText(g, text, font, location, Color.WhiteSmoke);
+        var caption = Captions.GetCaption(path, settings.ShowDate, settings.ShowLocation);
+        var fileName = settings.ShowFileName ? Path.GetFileName(path) : null;
+        using var graphics = Graphics.FromImage(bitmap);
+        var area = new Rectangle(Point.Empty, size);
+        CaptionPainter.Draw(graphics, area, area, caption, fileName);
+        return bitmap;
     }
 
     protected override void OnDpiChanged(DpiChangedEventArgs e)

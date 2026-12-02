@@ -31,6 +31,21 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     /// <summary>The photo on each monitor, left to right. One entry when the same photo is on all monitors.</summary>
     private IReadOnlyList<string> _currentPhotos = Array.Empty<string>();
+
+    /// <summary>
+    /// The files actually handed to Windows. With the date/place turned on these are the captioned copies
+    /// in the cache folder, not the photos, so both count as "ours" when checking whether Windows took over.
+    /// </summary>
+    private IReadOnlyList<string> _currentWallpaperFiles = Array.Empty<string>();
+
+    private readonly WallpaperComposer _composer;
+    private int _applyVersion;
+
+    /// <summary>The monitor and taskbar layout the current captions were placed for.</summary>
+    private IReadOnlyList<Rectangle> _screenLayout = Array.Empty<Rectangle>();
+
+    /// <summary>The settings that change how the current photos look; a change means redrawing them.</summary>
+    private (Core.Settings.WallpaperStyle Style, bool ShowDate, bool ShowLocation) _appearance;
     private SettingsEditorForm? _settingsForm;
     private bool _paused;
 
@@ -45,6 +60,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     public TrayApplicationContext(AppServices services)
     {
         _services = services;
+        _composer = new WallpaperComposer(services.Paths.WallpaperImageDirectory);
+        _appearance = AppearanceOf(services.Settings);
 
         _pauseItem = new ToolStripMenuItem("Pause", null, (_, _) => TogglePause());
         _rescanItem = new ToolStripMenuItem("Rescan folders", null, async (_, _) => await RescanAsync(showResult: true));
@@ -85,15 +102,14 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // slideshow that replaces the background pauses the rotation instead of being overwritten.
         ApplyMenuTheme();
         _themeWatcher.ColorsChanged += (_, _) => ApplyMenuTheme();
-        _themeWatcher.DesktopChanged += (_, _) =>
-        {
-            _desktopChangedDebounce.Stop();
-            _desktopChangedDebounce.Start();
-        };
+        // Moving, resizing or auto-hiding the taskbar also arrives as a desktop change (SPI_SETWORKAREA);
+        // a monitor being added, removed or resized arrives as a display change.
+        _themeWatcher.DesktopChanged += (_, _) => RestartDesktopDebounce();
+        Microsoft.Win32.SystemEvents.DisplaySettingsChanged += OnDisplaySettingsChanged;
         _desktopChangedDebounce.Tick += (_, _) =>
         {
             _desktopChangedDebounce.Stop();
-            CheckDesktopTakenOver();
+            if (!CheckDesktopTakenOver()) RedrawIfScreenLayoutChanged();
         };
         _rescanTimer.Tick += async (_, _) => await RescanAsync(showResult: false);
 
@@ -144,7 +160,38 @@ internal sealed class TrayApplicationContext : ApplicationContext
         StartupRegistration.Apply(_services.Settings.StartWithWindows, Environment.ProcessPath ?? Application.ExecutablePath);
         ApplyMenuTheme();
         ApplySchedule();
+
+        // Turning the date/place on or off, or changing the position, redraws what's on screen now.
+        var appearance = AppearanceOf(_services.Settings);
+        if (appearance != _appearance)
+        {
+            _appearance = appearance;
+            RedrawCurrentWallpaper();
+        }
+
         _ = RescanAsync(showResult);
+    }
+
+    private void OnDisplaySettingsChanged(object? sender, EventArgs e) => RestartDesktopDebounce();
+
+    private void RestartDesktopDebounce()
+    {
+        _desktopChangedDebounce.Stop();
+        _desktopChangedDebounce.Start();
+    }
+
+    /// <summary>
+    /// Redraws the current photos when the taskbar or a monitor moved since they were drawn, so the
+    /// date and place stay above the taskbar. Our own wallpaper changes don't change the layout, so
+    /// this doesn't loop.
+    /// </summary>
+    private void RedrawIfScreenLayoutChanged()
+    {
+        var settings = _services.Settings;
+        if (!settings.ShowDate && !settings.ShowLocation) return;
+        if (_currentPhotos.Count == 0) return;
+        if (WallpaperComposer.CurrentScreenLayout().SequenceEqual(_screenLayout)) return;
+        RedrawCurrentWallpaper();
     }
 
     private void RestartDebounce()
@@ -300,27 +347,80 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
 
         // Monitors can be plugged in or out at any time, so look them up on every change.
-        var style = _services.Settings.WallpaperStyle;
         var monitors = DesktopWallpaper.GetMonitors();
-        var needed = style == Core.Settings.WallpaperStyle.Span || monitors.Count <= 1 ? 1 : monitors.Count;
-
-        var photos = PickExistingPhotos(needed);
+        var photos = PickExistingPhotos(PhotosNeeded(monitors));
         if (photos.Count > 0)
         {
-            try
-            {
-                DesktopWallpaper.Apply(photos, style, monitors);
-                _currentPhotos = photos;
-                if (_services.Settings.WindowsTheme.AccentFromPhoto) UpdateAccentColor(PhotoOnPrimaryMonitor(photos, monitors));
-            }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"Failed to set wallpaper: {ex}");
-            }
+            _ = ApplyWallpaperAsync(photos, monitors);
         }
 
         UpdateTooltip();
     }
+
+    private int PhotosNeeded(IReadOnlyList<WallpaperMonitor> monitors) =>
+        _services.Settings.WallpaperStyle == Core.Settings.WallpaperStyle.Span || monitors.Count <= 1 ? 1 : monitors.Count;
+
+    /// <summary>Shows the current photos again with the latest settings, or new ones if the monitor count changed.</summary>
+    private void RedrawCurrentWallpaper()
+    {
+        // While a Windows theme or slideshow owns the desktop, leave its background alone.
+        if (_pausedBecause != null) return;
+
+        var monitors = DesktopWallpaper.GetMonitors();
+        if (_currentPhotos.Count == PhotosNeeded(monitors) && _currentPhotos.All(File.Exists))
+        {
+            _ = ApplyWallpaperAsync(_currentPhotos, monitors);
+        }
+        else
+        {
+            ShowNextWallpaper(restartTimer: false);
+        }
+    }
+
+    /// <summary>
+    /// Draws the date and place onto each monitor's picture (on a background thread), then hands the
+    /// images to Windows. If a newer change starts meanwhile, this one is dropped.
+    /// </summary>
+    private async Task ApplyWallpaperAsync(IReadOnlyList<string> photos, IReadOnlyList<WallpaperMonitor> monitors)
+    {
+        var version = ++_applyVersion;
+        var settings = _services.Settings;
+        var primary = Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
+        var layout = WallpaperComposer.CurrentScreenLayout();
+
+        ComposedWallpaper composed;
+        try
+        {
+            composed = await Task.Run(() => _composer.Compose(photos, monitors, settings, primary));
+        }
+        catch (Exception ex)
+        {
+            // A photo GDI+ can't draw still makes a good wallpaper without the caption.
+            Debug.WriteLine($"Could not add the caption: {ex}");
+            composed = new ComposedWallpaper(photos, settings.WallpaperStyle);
+        }
+
+        // A newer change started, or Windows took over the desktop while the pictures were being drawn.
+        if (version != _applyVersion || _pausedBecause != null) return;
+
+        try
+        {
+            DesktopWallpaper.Apply(composed.Images, composed.Style, monitors);
+            _currentPhotos = photos;
+            _currentWallpaperFiles = composed.Images;
+            _screenLayout = layout;
+            if (settings.WindowsTheme.AccentFromPhoto) UpdateAccentColor(PhotoOnPrimaryMonitor(photos, monitors));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Failed to set wallpaper: {ex}");
+        }
+
+        UpdateTooltip();
+    }
+
+    private static (Core.Settings.WallpaperStyle, bool, bool) AppearanceOf(Core.Settings.AppSettings settings) =>
+        (settings.WallpaperStyle, settings.ShowDate, settings.ShowLocation);
 
     /// <summary>
     /// Picks one different photo per monitor, skipping files deleted since the last scan.
@@ -374,7 +474,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var state = DesktopWallpaper.GetState();
         if (state == null) return false;
 
-        var change = WallpaperOwnership.Detect(_currentPhotos, state.PerMonitor, state.SlideshowConfigured);
+        var change = WallpaperOwnership.Detect(_currentPhotos.Concat(_currentWallpaperFiles), state.PerMonitor, state.SlideshowConfigured);
         if (change == WallpaperChange.None) return false;
 
         _paused = true;
@@ -519,6 +619,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _settingsChangedDebounce.Dispose();
             _desktopChangedDebounce.Dispose();
             _themeWatcher.Dispose();
+            Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             _menu.Dispose();
             _settingsWatcher?.Dispose();
             _shutdown.Dispose();
