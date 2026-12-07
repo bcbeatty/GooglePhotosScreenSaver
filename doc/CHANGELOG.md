@@ -4,6 +4,14 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Fixed
+
+- **The screen saver now starts while a Miracast session is open.** Windows keeps the display on during a Miracast session (`MiracastPowerManager.exe` holds a "display required" request), so it never starts the screen saver. The wallpaper app now starts it instead: once the computer has been idle for the wait time in Windows' Screen Saver Settings, plus 5 seconds so Windows gets the first chance. It uses the screen saver chosen there, starts it once per idle stretch, and doesn't start it over a full-screen app, game or presentation, or while the computer is locked. If "On resume, display logon screen" is on, the computer locks when the screen saver closes, as it would if Windows had started it. This only works while the wallpaper app is running.
+
+### Internal
+
+- `ScreenSaverFallback` (Core) decides when to start the screen saver; `IdleScreenSaverStarter` (Windows) checks every 5 seconds and starts it. New tests in `ScreenSaverFallbackTests`.
+
 ## [0.3.0] - 2026-12-02
 
 ### Added
