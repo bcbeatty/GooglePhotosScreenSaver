@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PhotoWallpaper.Core.Conversion;
+using PhotoWallpaper.Core.OneDrive;
 using PhotoWallpaper.Core.Rotation;
 using PhotoWallpaper.Core.Scanning;
 using PhotoWallpaper.Core.Settings;
@@ -15,7 +16,11 @@ internal sealed class SlideshowContext : ApplicationContext
     /// <summary>How far the mouse must move before the screen saver closes (ignores tiny jitters).</summary>
     private const int MouseMoveThreshold = 10;
 
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromMinutes(2) };
+
     private readonly AppSettings _settings;
+    private readonly OneDriveService _oneDrive;
+    private IReadOnlyList<string> _localPhotos = Array.Empty<string>();
     private readonly IReadOnlyList<PhotoWindow> _windows;
     private readonly RotationPlanner _planner = new();
     private readonly Timer _timer = new();
@@ -25,9 +30,10 @@ internal sealed class SlideshowContext : ApplicationContext
     private readonly IntPtr _previewParent;
     private bool _exiting;
 
-    public SlideshowContext(AppSettings settings, IReadOnlyList<PhotoWindow> windows, IntPtr previewParent = default)
+    public SlideshowContext(AppSettings settings, AppPaths paths, IReadOnlyList<PhotoWindow> windows, IntPtr previewParent = default)
     {
         _settings = settings;
+        _oneDrive = new OneDriveService(paths, () => settings.OneDrive, Http);
         _windows = windows;
         _previewParent = previewParent;
 
@@ -78,16 +84,28 @@ internal sealed class SlideshowContext : ApplicationContext
         var heics = _settings.ConvertHeicToJpg && _settings.HeicConvertToTempFolder
             ? HeicOutput.PreferConverted(result.HeicWithoutJpg, HeicOutput.DefaultTempFolder)
             : result.HeicWithoutJpg;
-        var files = result.Files.Concat(heics).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
-        _planner.SetFiles(files, _settings.ScreenSaver.Shuffle);
+        _localPhotos = result.Files.Concat(heics).OrderBy(f => f, StringComparer.OrdinalIgnoreCase).ToList();
 
+        // OneDrive: start from the saved list (made by the wallpaper app or an earlier run) so photos show
+        // straight away. With no saved list yet, list OneDrive first. Either way nothing is downloaded until shown.
+        var oneDrive = _oneDrive.LoadSavedList();
+        if (oneDrive.Count == 0 && _settings.OneDrive.IsConfigured && !IsPreview)
+        {
+            oneDrive = (await _oneDrive.ScanAsync(cancellationToken: _shutdown.Token)).Photos;
+        }
+        else if (_settings.OneDrive.IsConfigured && !IsPreview)
+        {
+            _ = RefreshOneDriveAsync();
+        }
+
+        var files = UsePhotos(oneDrive);
         if (files.Count == 0)
         {
             foreach (var window in _windows)
             {
                 window.ShowMessage(window.IsPreview
                     ? "No photos"
-                    : "No photos found.\nChoose photo folders in the screen saver's Settings.");
+                    : "No photos found.\nChoose photo folders or OneDrive folders in the screen saver's Settings.");
             }
 
             return;
@@ -95,6 +113,28 @@ internal sealed class SlideshowContext : ApplicationContext
 
         ShowNext();
         _timer.Start();
+    }
+
+    private bool IsPreview => _previewParent != IntPtr.Zero;
+
+    private List<string> UsePhotos(IReadOnlyList<OneDrivePhoto> oneDrive)
+    {
+        var files = _localPhotos.Concat(oneDrive.Select(p => p.Key)).ToList();
+        _planner.SetFiles(files, _settings.ScreenSaver.Shuffle);
+        return files;
+    }
+
+    /// <summary>Lists OneDrive again in the background, so photos added since the saved list join the slideshow.</summary>
+    private async Task RefreshOneDriveAsync()
+    {
+        try
+        {
+            var result = await _oneDrive.ScanAsync(cancellationToken: _shutdown.Token);
+            if (!_exiting && result.Problem == null) UsePhotos(result.Photos);
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private void ShowNext()
@@ -106,14 +146,51 @@ internal sealed class SlideshowContext : ApplicationContext
         }
     }
 
-    /// <summary>Shows a photo, moving on to another one if it can't be read.</summary>
-    private async Task ShowOnWindowAsync(PhotoWindow window, string path)
+    /// <summary>
+    /// Shows a photo, downloading it first if it's a OneDrive photo that isn't cached yet. Moves on to another
+    /// photo if it can't be downloaded or read; after a failed download, prefers photos that need no download.
+    /// </summary>
+    private async Task ShowOnWindowAsync(PhotoWindow window, string photo)
     {
+        var needReady = IsPreview;
         for (var attempt = 0; attempt < 3 && !_exiting; attempt++)
         {
-            if (await window.ShowPhotoAsync(path)) return;
-            path = _planner.Next() ?? path;
+            if (!needReady || IsReady(photo))
+            {
+                try
+                {
+                    var file = await _oneDrive.GetLocalFileAsync(photo, _shutdown.Token);
+                    if (_exiting) return;
+                    if (await window.ShowPhotoAsync(file)) return;
+                }
+                catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+                {
+                    return;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"Could not get '{OneDrivePhotoKey.FileNameOf(photo)}': {ex.Message}");
+                    needReady = true;
+                }
+            }
+
+            photo = NextReady(needReady) ?? photo;
         }
+    }
+
+    /// <summary>Local, or a OneDrive photo that's already downloaded.</summary>
+    private bool IsReady(string photo) =>
+        !OneDrivePhotoKey.IsOneDrive(photo) || (_oneDrive.Find(photo) is { } item && _oneDrive.Cache.IsCached(item));
+
+    private string? NextReady(bool readyOnly)
+    {
+        for (var i = 0; i < Math.Max(1, _planner.Count); i++)
+        {
+            var next = _planner.Next();
+            if (next == null || !readyOnly || IsReady(next)) return next;
+        }
+
+        return null;
     }
 
     private void OnUserActivity(bool isMouseMove)

@@ -9,6 +9,7 @@ namespace PhotoWallpaper.Windows;
 public enum SettingsPage
 {
     Folders,
+    OneDrive,
     Wallpaper,
     Heic,
     ScreenSaver,
@@ -20,7 +21,7 @@ public enum SettingsPage
 /// saver and Windows theme integration. Used by the standalone settings app, the tray app and the screen
 /// saver's "Settings...". It follows the Windows light/dark mode and accent color (or the chosen appearance).
 /// </summary>
-public sealed class SettingsEditorForm : Form
+public sealed partial class SettingsEditorForm : Form
 {
     private readonly SettingsStore _store;
     private readonly Action<AppSettings>? _onSaved;
@@ -135,6 +136,7 @@ public sealed class SettingsEditorForm : Form
     private void BuildLayout()
     {
         AddPage("Photo folders", BuildFoldersPage());
+        AddPage("OneDrive", BuildOneDrivePage());
         AddPage("Wallpaper", BuildWallpaperPage());
         AddPage("HEIC photos", BuildHeicPage());
         AddPage("Screen saver", BuildScreenSaverPage());
@@ -409,6 +411,7 @@ public sealed class SettingsEditorForm : Form
         try
         {
             _folders.Folders = s.Folders;
+            LoadOneDriveValues(s);
 
             _interval.Value = Math.Clamp(s.IntervalValue, (int)_interval.Minimum, (int)_interval.Maximum);
             _unit.SelectedItem = s.IntervalUnit.ToString();
@@ -449,6 +452,7 @@ public sealed class SettingsEditorForm : Form
     {
         var s = SettingsEditing.Clone(_original);
         s.Folders = _folders.Folders.ToList();
+        ReadOneDriveValues(s);
 
         s.IntervalValue = (int)_interval.Value;
         s.IntervalUnit = Enum.Parse<IntervalUnit>((string)_unit.SelectedItem!);
@@ -501,6 +505,7 @@ public sealed class SettingsEditorForm : Form
         }
 
         _folders.FoldersChanged += changed;
+        WireOneDriveChangeTracking(changed);
 
         // Preview the appearance straight away; it is saved with the other settings.
         _appearance.SelectedIndexChanged += (_, _) =>

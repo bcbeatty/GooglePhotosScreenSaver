@@ -10,6 +10,13 @@
   <ItemGroup>
     <PackageReference Include="Magick.NET-Q8-AnyCPU" Version="15.1.1" />
     <PackageReference Include="MetadataExtractor" Version="2.9.3" />
+    <PackageReference Include="Microsoft.Identity.Client" Version="4.93.0" />
+    <PackageReference Include="Microsoft.Identity.Client.Extensions.Msal" Version="4.93.0" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lets tests replace internals such as OneDriveClient.Delay (so retry tests don't sleep). -->
+    <InternalsVisibleTo Include="PhotoWallpaper.Tests" />
   </ItemGroup>
 
   <ItemGroup>

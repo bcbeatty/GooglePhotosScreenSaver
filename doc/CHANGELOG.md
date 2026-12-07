@@ -4,6 +4,28 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+### Added
+
+- **Photos from OneDrive.** The wallpaper and the screen saver can now use OneDrive folders as well as the folders on your PC, mixed into the same rotation. Set it up on the new **OneDrive** page of the settings window (`PhotoWallpaperSettings.exe onedrive`):
+  - **Sign in** with a Microsoft account in your browser, once. The sign-in is saved in a token cache encrypted for your Windows user, and the wallpaper app and the screen saver use it without asking again.
+  - **Choose OneDrive folders** with a folder picker, or type a path. Subfolders are included.
+  - **Only the photo list is read** when folders are scanned. Each photo is downloaded just before it's shown and kept in a cache. When the cache is full, the least recently shown photos are removed (`oneDrive.cacheSizeMB`, default 1024 MB, with a **Clear** button).
+  - **Read-only access** (`Files.Read`): nothing in OneDrive is changed.
+  - **Offline or signed out:** cached OneDrive photos keep showing, and the tray app says once if you need to sign in again.
+  - **Show current photo** opens a OneDrive photo in OneDrive in your browser.
+- **New settings:** `oneDrive.clientId` (none by default), `oneDrive.tenant` (`common`), `oneDrive.folders` (empty) and `oneDrive.cacheSizeMB` (1024). OneDrive needs a free, one-time app registration with Microsoft; its client ID goes in `oneDrive.clientId`. The README's OneDrive section has the steps.
+
+### Changed
+
+- HEIC photos are always drawn into a JPG for the wallpaper, even with the date and place turned off, because Windows can't show HEIC as wallpaper. This matters for HEIC photos from OneDrive, which aren't converted ahead of time.
+
+### Internal
+
+- New dependencies: Microsoft.Identity.Client and Microsoft.Identity.Client.Extensions.Msal (MSAL, MIT), for the OneDrive sign-in and its encrypted token cache.
+- New `PhotoWallpaper.Core.OneDrive` namespace: `OneDriveClient` (Microsoft Graph listing and downloads, paging, retry on throttling), `OneDrivePhotoCache`, `OneDriveIndex` (the saved photo list), `OneDriveAuth` and `OneDriveService`. Tests use a fake Graph handler.
+- `AGENTS.md` has a new OneDrive section, and `THIRD-PARTY-NOTICES.md` lists MSAL.
+- The tests can see Core's internals again (`InternalsVisibleTo`).
+
 ## [0.3.0] - 2026-12-02
 
 ### Added

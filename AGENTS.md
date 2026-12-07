@@ -10,13 +10,13 @@ Two Windows apps plus a settings app, all reading one `settings.json`:
 - `PhotoScreenSaver.scr`: screen saver with `/s`, `/p <hwnd>` and `/c[:hwnd]` modes.
 - `PhotoWallpaperSettings.exe`: standalone settings window (the same window the other two open).
 
-Photos come from a list of local folders, scanned recursively. There is no Google Photos access any more, despite the repository name.
+Photos come from a list of local folders, scanned recursively, and optionally from OneDrive folders (Microsoft Graph). There is no Google Photos access any more, despite the repository name.
 
 ## Layout
 
 | Project | Role | Target |
 | --- | --- | --- |
-| `src/PhotoWallpaper.Core` | Settings, folder scanning, HEIC conversion, rotation, screen saver arguments. No UI. | `net8.0` |
+| `src/PhotoWallpaper.Core` | Settings, folder scanning, HEIC conversion, rotation, screen saver arguments, OneDrive (Graph client, sign-in, download cache). No UI. | `net8.0` |
 | `src/PhotoWallpaper.Windows` | Shared WinForms: settings window, folder list editor, startup registration | `net8.0-windows` |
 | `src/PhotoWallpaper` | Tray app, `IDesktopWallpaper` per-monitor wallpaper | `net8.0-windows` |
 | `src/PhotoWallpaper.Settings` | Standalone settings app | `net8.0-windows` |
@@ -52,6 +52,15 @@ CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .N
 - Subscribe to Windows changes through `ThemeWatcher` and dispose it (SystemEvents keeps subscribers alive).
 - Setting the accent color and reading slideshow state rely on undocumented registry values and `IDesktopWallpaper::GetStatus`. Keep them best-effort: catch, log with `Debug.WriteLine`, never crash the tray app.
 - Anything that can change the wallpaper must respect the "paused because Windows took over" state in `TrayApplicationContext`.
+
+## OneDrive
+
+- The rotation holds strings: a local file path, or a OneDrive key (`onedrive://{driveId}/{itemId}/{name}`, see `OneDrivePhotoKey`). Turn any entry into a file with `OneDriveService.GetLocalFileAsync` just before showing it, and check availability with `OneDriveService.IsAvailable`, not `File.Exists`.
+- **Download only what's about to be shown.** Scans list metadata only. Never download a whole folder or prefetch the rotation. Downloads go through `OneDrivePhotoCache`, which keeps to `oneDrive.cacheSizeMB`.
+- **Read-only.** Request only the `Files.Read` scope, and never write to OneDrive.
+- **Only the settings window signs in interactively.** The tray app and the screen saver use `GetAccessTokenAsync` (silent) and must cope with `OneDriveSignInRequiredException` by falling back to local or cached photos, never by opening a browser.
+- When OneDrive can't be reached, keep using the saved list (`index.json`) so cached photos keep showing.
+- The Graph client is tested with a fake HTTP handler (`FakeGraph` in the tests); keep new Graph calls testable the same way.
 
 ## Other conventions
 
