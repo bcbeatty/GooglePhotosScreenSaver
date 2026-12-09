@@ -10,18 +10,18 @@ Two Windows apps plus a settings app, all reading one `settings.json`:
 - `PhotoScreenSaver.scr`: screen saver with `/s`, `/p <hwnd>` and `/c[:hwnd]` modes.
 - `PhotoWallpaperSettings.exe`: standalone settings window (the same window the other two open).
 
-Photos come from a list of local folders, scanned recursively. There is no Google Photos access any more, despite the repository name.
+Photos come from a list of local folders, scanned recursively, and optionally from OneDrive folders (Microsoft Graph). There is no Google Photos access any more, despite the repository name.
 
 ## Layout
 
 | Project | Role | Target |
 | --- | --- | --- |
-| `src/PhotoWallpaper.Core` | Settings, folder scanning, HEIC conversion, rotation, screen saver arguments. No UI. | `net8.0` |
-| `src/PhotoWallpaper.Windows` | Shared WinForms: settings window, folder list editor, startup registration | `net8.0-windows` |
-| `src/PhotoWallpaper` | Tray app, `IDesktopWallpaper` per-monitor wallpaper | `net8.0-windows` |
-| `src/PhotoWallpaper.Settings` | Standalone settings app | `net8.0-windows` |
-| `src/PhotoWallpaper.ScreenSaver` | Screen saver | `net8.0-windows` |
-| `tests/PhotoWallpaper.Tests` | xUnit tests for Core | `net8.0` |
+| `src/PhotoWallpaper.Core` | Settings, folder scanning, HEIC conversion, rotation, screen saver arguments, OneDrive (Graph client, sign-in, download cache). No UI. | `net10.0` |
+| `src/PhotoWallpaper.Windows` | Shared WinForms: settings window, folder list editor, startup registration | `net10.0-windows` |
+| `src/PhotoWallpaper` | Tray app, `IDesktopWallpaper` per-monitor wallpaper | `net10.0-windows` |
+| `src/PhotoWallpaper.Settings` | Standalone settings app | `net10.0-windows` |
+| `src/PhotoWallpaper.ScreenSaver` | Screen saver | `net10.0-windows` |
+| `tests/PhotoWallpaper.Tests` | xUnit tests for Core | `net10.0` |
 | `tv/webos` | Photo Slideshow, a webOS TV app (LG and webOS Hub TVs): OneDrive slideshow with captions. Plain JavaScript; see below. | webOS 23+ (Chromium-based) |
 
 Put logic in Core where it can be tested; keep the WinForms projects thin.
@@ -33,7 +33,7 @@ dotnet build PhotoWallpaper.sln -c Release
 dotnet test PhotoWallpaper.sln -c Release
 ```
 
-CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .NET 8 SDK, then publishes all three apps. On pull requests, `.github/workflows/pr-checks.yml` also runs the **Changelog and version** check (see Pull requests). Keep the build at zero warnings, including the xUnit analyzers (use `async` tests instead of `Task.Wait()` / `.Result`).
+CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .NET 10 SDK, then publishes all three apps. On pull requests, `.github/workflows/pr-checks.yml` also runs the **Changelog and version** check (see Pull requests). Keep the build at zero warnings, including the xUnit analyzers (use `async` tests instead of `Task.Wait()` / `.Result`).
 
 ## Rules for the settings file
 
@@ -53,6 +53,15 @@ CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .N
 - Subscribe to Windows changes through `ThemeWatcher` and dispose it (SystemEvents keeps subscribers alive).
 - Setting the accent color and reading slideshow state rely on undocumented registry values and `IDesktopWallpaper::GetStatus`. Keep them best-effort: catch, log with `Debug.WriteLine`, never crash the tray app.
 - Anything that can change the wallpaper must respect the "paused because Windows took over" state in `TrayApplicationContext`.
+
+## OneDrive
+
+- The rotation holds strings: a local file path, or a OneDrive key (`onedrive://{driveId}/{itemId}/{name}`, see `OneDrivePhotoKey`). Turn any entry into a file with `OneDriveService.GetLocalFileAsync` just before showing it, and check availability with `OneDriveService.IsAvailable`, not `File.Exists`.
+- **Download only what's about to be shown.** Scans list metadata only. Never download a whole folder or prefetch the rotation. Downloads go through `OneDrivePhotoCache`, which keeps to `oneDrive.cacheSizeMB`.
+- **Read-only.** Request only the `Files.Read` scope, and never write to OneDrive.
+- **Only the settings window signs in interactively.** The tray app and the screen saver use `GetAccessTokenAsync` (silent) and must cope with `OneDriveSignInRequiredException` by falling back to local or cached photos, never by opening a browser.
+- When OneDrive can't be reached, keep using the saved list (`index.json`) so cached photos keep showing.
+- The Graph client is tested with a fake HTTP handler (`FakeGraph` in the tests); keep new Graph calls testable the same way.
 
 ## webOS TV app (`tv/webos`)
 

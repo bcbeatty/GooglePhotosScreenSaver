@@ -1,16 +1,20 @@
+using PhotoWallpaper.Core.OneDrive;
+
 namespace PhotoWallpaper.Core.Rotation;
 
 /// <summary>
 /// Chooses the next wallpaper. In shuffle mode every photo is shown once per cycle in random
 /// order, and a new cycle never starts with the photo that just ended the previous one.
+/// When local and OneDrive photos alternate, each source has its own cycle and the two take turns 1:1.
 /// </summary>
 public sealed class RotationPlanner
 {
     private readonly Random _random;
-    private readonly Queue<string> _queue = new();
     private IReadOnlyList<string> _files = Array.Empty<string>();
     private bool _shuffle;
-    private int _sequentialIndex = -1;
+    private bool _alternate;
+    private List<Cycle> _cycles = new();
+    private int _turn = -1;
 
     public RotationPlanner(Random? random = null) => _random = random ?? new Random();
 
@@ -18,27 +22,43 @@ public sealed class RotationPlanner
 
     public int Count => _files.Count;
 
-    /// <summary>Replaces the photo set. The current cycle restarts only if the set actually changed.</summary>
-    public void SetFiles(IReadOnlyList<string> files, bool shuffle)
+    /// <summary>
+    /// Replaces the photo set. The current cycle restarts only if the set actually changed.
+    /// With <paramref name="alternateSources"/>, local photos and OneDrive photos are shown in turn (one local,
+    /// one OneDrive, ...) whenever there are both; otherwise all photos share one cycle.
+    /// </summary>
+    public void SetFiles(IReadOnlyList<string> files, bool shuffle, bool alternateSources = false)
     {
-        var changed = shuffle != _shuffle || !files.SequenceEqual(_files, StringComparer.OrdinalIgnoreCase);
+        var changed = shuffle != _shuffle || alternateSources != _alternate ||
+                      !files.SequenceEqual(_files, StringComparer.OrdinalIgnoreCase);
         _files = files.ToList();
         _shuffle = shuffle;
+        _alternate = alternateSources;
         if (!changed) return;
 
-        _queue.Clear();
-        _sequentialIndex = Current == null ? -1 : IndexOf(Current);
+        var groups = alternateSources
+            ? new[] { _files.Where(f => !OneDrivePhotoKey.IsOneDrive(f)).ToList(), _files.Where(OneDrivePhotoKey.IsOneDrive).ToList() }
+                .Where(g => g.Count > 0)
+                .ToList()
+            : new List<List<string>> { _files.ToList() };
+
+        _cycles = groups.Select(g => new Cycle(g, Current)).ToList();
+
+        // Carry on with the other source after the current photo, so the 1:1 turns continue.
+        var currentCycle = _cycles.FindIndex(c => c.Contains(Current));
+        _turn = currentCycle >= 0 ? currentCycle : -1;
     }
 
     public string? Next()
     {
-        if (_files.Count == 0)
+        if (_files.Count == 0 || _cycles.Count == 0)
         {
             Current = null;
             return null;
         }
 
-        Current = _shuffle ? NextShuffled() : NextSequential();
+        _turn = (_turn + 1) % _cycles.Count;
+        Current = _cycles[_turn].Next(_shuffle, _random);
         return Current;
     }
 
@@ -57,10 +77,10 @@ public sealed class RotationPlanner
             return batch;
         }
 
-        // Skipping a duplicate just moves on in the cycle; within two cycles every photo has come up,
-        // so this always finds enough distinct ones.
+        // Skipping a duplicate just moves on in the cycle; within two cycles of every source each photo has
+        // come up (turns alternate, hence the factor of four), so this always finds enough distinct ones.
         var attempts = 0;
-        while (batch.Count < count && attempts++ < _files.Count * 2 + count)
+        while (batch.Count < count && attempts++ < _files.Count * 4 + count)
         {
             var next = Next()!;
             if (!batch.Contains(next, StringComparer.OrdinalIgnoreCase)) batch.Add(next);
@@ -69,42 +89,67 @@ public sealed class RotationPlanner
         return batch;
     }
 
-    private string NextSequential()
+    /// <summary>One source's photos, shown once per cycle, in order or shuffled.</summary>
+    private sealed class Cycle
     {
-        _sequentialIndex = (_sequentialIndex + 1) % _files.Count;
-        return _files[_sequentialIndex];
-    }
+        private readonly List<string> _files;
+        private readonly Queue<string> _queue = new();
+        private int _sequentialIndex;
+        private string? _last;
 
-    private string NextShuffled()
-    {
-        if (_queue.Count == 0)
+        public Cycle(List<string> files, string? current)
         {
-            var order = _files.ToArray();
-            for (var i = order.Length - 1; i > 0; i--)
-            {
-                var j = _random.Next(i + 1);
-                (order[i], order[j]) = (order[j], order[i]);
-            }
-
-            // Avoid showing the same photo twice in a row across cycles.
-            if (order.Length > 1 && string.Equals(order[0], Current, StringComparison.OrdinalIgnoreCase))
-            {
-                (order[0], order[^1]) = (order[^1], order[0]);
-            }
-
-            foreach (var file in order) _queue.Enqueue(file);
+            _files = files;
+            _sequentialIndex = IndexOf(current);
+            if (_sequentialIndex >= 0) _last = _files[_sequentialIndex];
         }
 
-        return _queue.Dequeue();
-    }
+        public bool Contains(string? file) => IndexOf(file) >= 0;
 
-    private int IndexOf(string file)
-    {
-        for (var i = 0; i < _files.Count; i++)
+        public string Next(bool shuffle, Random random)
         {
-            if (string.Equals(_files[i], file, StringComparison.OrdinalIgnoreCase)) return i;
+            _last = shuffle ? NextShuffled(random) : NextSequential();
+            return _last;
         }
 
-        return -1;
+        private string NextSequential()
+        {
+            _sequentialIndex = (_sequentialIndex + 1) % _files.Count;
+            return _files[_sequentialIndex];
+        }
+
+        private string NextShuffled(Random random)
+        {
+            if (_queue.Count == 0)
+            {
+                var order = _files.ToArray();
+                for (var i = order.Length - 1; i > 0; i--)
+                {
+                    var j = random.Next(i + 1);
+                    (order[i], order[j]) = (order[j], order[i]);
+                }
+
+                // Avoid showing the same photo twice in a row across cycles.
+                if (order.Length > 1 && string.Equals(order[0], _last, StringComparison.OrdinalIgnoreCase))
+                {
+                    (order[0], order[^1]) = (order[^1], order[0]);
+                }
+
+                foreach (var file in order) _queue.Enqueue(file);
+            }
+
+            return _queue.Dequeue();
+        }
+
+        private int IndexOf(string? file)
+        {
+            if (file == null) return -1;
+            for (var i = 0; i < _files.Count; i++)
+            {
+                if (string.Equals(_files[i], file, StringComparison.OrdinalIgnoreCase)) return i;
+            }
+
+            return -1;
+        }
     }
 }

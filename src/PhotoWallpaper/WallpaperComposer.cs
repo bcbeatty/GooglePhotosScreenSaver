@@ -1,4 +1,5 @@
 using PhotoWallpaper.Core.Captions;
+using PhotoWallpaper.Core.Scanning;
 using PhotoWallpaper.Core.Settings;
 using PhotoWallpaper.Windows;
 
@@ -31,7 +32,8 @@ internal sealed class WallpaperComposer
         Rectangle primaryScreen)
     {
         var style = settings.WallpaperStyle;
-        if (!settings.ShowDate && !settings.ShowLocation)
+        // Windows can't show HEIC (e.g. an iPhone photo straight from OneDrive), so those are always drawn into a JPG.
+        if (!settings.ShowDate && !settings.ShowLocation && !photos.Any(PhotoScanner.IsHeic))
         {
             // No text: give Windows the original photos and let it scale them.
             return new ComposedWallpaper(photos, style);

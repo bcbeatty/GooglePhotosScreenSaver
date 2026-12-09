@@ -1,4 +1,5 @@
 using PhotoWallpaper.Core.Conversion;
+using PhotoWallpaper.Core.OneDrive;
 using PhotoWallpaper.Core.Rotation;
 using PhotoWallpaper.Core.Settings;
 
@@ -14,6 +15,7 @@ internal sealed class AppServices
 
         Store = new SettingsStore(Paths);
         Settings = Store.Load();
+        OneDrive = new OneDriveService(Paths, () => Settings.OneDrive, new HttpClient { Timeout = TimeSpan.FromMinutes(2) });
     }
 
     public AppPaths Paths { get; }
@@ -26,6 +28,9 @@ internal sealed class AppServices
     public RotationPlanner Planner { get; } = new();
 
     public HeicConverter HeicConverter { get; } = new(new MagickImageConverter());
+
+    /// <summary>OneDrive photos: listing, and downloading each one only when it's shown.</summary>
+    public OneDriveService OneDrive { get; }
 
     /// <summary>Re-reads the settings file. Returns true if anything changed.</summary>
     public bool ReloadSettings()

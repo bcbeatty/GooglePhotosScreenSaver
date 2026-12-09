@@ -4,7 +4,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
-## [0.4.0] - 2026-12-09
+## [0.5.0] - 2026-12-09
 
 ### Added
 
@@ -22,6 +22,34 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 - New `tv-webos` workflow: runs the TV app's tests (`npm test`) and packages the `.ipk` with LG's command-line tools when `tv/webos` or the shared place list changes.
 - `AGENTS.md` describes the TV app's rules (plain JavaScript, logic in `js/lib`, shared place list, download only what's shown).
+
+## [0.4.0] - 2026-12-09
+
+### Added
+
+- **Photos from OneDrive.** The wallpaper and the screen saver can now use OneDrive folders as well as the folders on your PC, mixed into the same rotation. Set it up on the new **OneDrive** page of the settings window (`PhotoWallpaperSettings.exe onedrive`):
+  - **Sign in** with a Microsoft account in your browser, once. The sign-in is saved in a token cache encrypted for your Windows user, and the wallpaper app and the screen saver use it without asking again.
+  - **Choose OneDrive folders** with a folder picker, or type a path. Subfolders are included.
+  - **Only the photo list is read** when folders are scanned. Each photo is downloaded just before it's shown and kept in a cache. When the cache is full, the least recently shown photos are removed (`oneDrive.cacheSizeMB`, default 1024 MB, with a **Clear** button).
+  - **Read-only access** (`Files.Read`): nothing in OneDrive is changed.
+  - **Offline or signed out:** cached OneDrive photos keep showing, and the tray app says once if you need to sign in again.
+  - **Show current photo** opens a OneDrive photo in OneDrive in your browser.
+  - **Local and OneDrive take turns.** When both have photos, the wallpaper and the screen saver show one from your PC, then one from OneDrive, 1:1, so a large OneDrive library doesn't crowd out the photos on your PC (or the other way round). Each source keeps its own cycle, shuffled or in order. Turn it off on the **OneDrive** page (`oneDrive.alternateWithLocal`) to mix all photos into one cycle.
+- **New settings:** `oneDrive.clientId` (none by default), `oneDrive.tenant` (`common`), `oneDrive.folders` (empty), `oneDrive.alternateWithLocal` (`true`) and `oneDrive.cacheSizeMB` (1024). OneDrive needs a free, one-time app registration with Microsoft; its client ID goes in `oneDrive.clientId`. The README's OneDrive section has the steps.
+
+### Changed
+
+- HEIC photos are always drawn into a JPG for the wallpaper, even with the date and place turned off, because Windows can't show HEIC as wallpaper. This matters for HEIC photos from OneDrive, which aren't converted ahead of time.
+
+### Internal
+
+- New dependencies: Microsoft.Identity.Client and Microsoft.Identity.Client.Extensions.Msal (MSAL, MIT), for the OneDrive sign-in and its encrypted token cache.
+- New `PhotoWallpaper.Core.OneDrive` namespace: `OneDriveClient` (Microsoft Graph listing and downloads, paging, retry on throttling), `OneDrivePhotoCache`, `OneDriveIndex` (the saved photo list), `OneDriveAuth` and `OneDriveService`. Tests use a fake Graph handler.
+- `AGENTS.md` has a new OneDrive section, and `THIRD-PARTY-NOTICES.md` lists MSAL.
+- The tests can see Core's internals again (`InternalsVisibleTo`).
+- All projects now target .NET 10 (from .NET 8), and CI builds with the .NET 10 SDK. Running the apps from a release build needs the .NET 10 Desktop Runtime.
+- `RotationPlanner` keeps one cycle per photo source and takes turns between them; new tests cover the alternation.
+- README: the OneDrive setup steps link to the settings window section and say how to open its OneDrive page.
 
 ## [0.3.1] - 2026-12-07
 
@@ -98,7 +126,8 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...v0.3.0
