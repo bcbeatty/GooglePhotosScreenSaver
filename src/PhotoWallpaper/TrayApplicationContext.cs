@@ -27,6 +27,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ContextMenuStrip _menu = new();
     private readonly ThemeWatcher _themeWatcher = new();
 
+    // Windows won't start the screen saver during a Miracast session; this starts it instead.
+    private readonly IdleScreenSaverStarter _screenSaverStarter = new();
+
     // Windows reports every background change, ours included; wait for it to settle before comparing.
     private readonly Timer _desktopChangedDebounce = new() { Interval = 1500 };
 
@@ -153,6 +156,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Debug.WriteLine($"Cannot watch settings file: {ex.Message}");
         }
 
+        _screenSaverStarter.Start();
         _ = StartAsync();
     }
 
@@ -775,6 +779,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _rescanTimer.Stop();
         _settingsChangedDebounce.Stop();
         _desktopChangedDebounce.Stop();
+        _screenSaverStarter.Stop();
         if (_settingsWatcher != null) _settingsWatcher.EnableRaisingEvents = false;
         _settingsForm?.Close();
         _icon.Visible = false;
@@ -791,6 +796,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _settingsChangedDebounce.Dispose();
             _desktopChangedDebounce.Dispose();
             _themeWatcher.Dispose();
+            _screenSaverStarter.Dispose();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;
             _menu.Dispose();
             _settingsWatcher?.Dispose();

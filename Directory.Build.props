@@ -2,6 +2,6 @@
   <!-- One version for every project in the solution. Every pull request bumps it (see AGENTS.md, Pull requests)
        and moves the changelog's Unreleased entries into a section for the new version. -->
   <PropertyGroup>
-    <Version>0.3.0</Version>
+    <Version>0.4.0</Version>
   </PropertyGroup>
 </Project>

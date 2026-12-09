@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Added
 
 - **Photos from OneDrive.** The wallpaper and the screen saver can now use OneDrive folders as well as the folders on your PC, mixed into the same rotation. Set it up on the new **OneDrive** page of the settings window (`PhotoWallpaperSettings.exe onedrive`):
@@ -25,6 +27,15 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - New `PhotoWallpaper.Core.OneDrive` namespace: `OneDriveClient` (Microsoft Graph listing and downloads, paging, retry on throttling), `OneDrivePhotoCache`, `OneDriveIndex` (the saved photo list), `OneDriveAuth` and `OneDriveService`. Tests use a fake Graph handler.
 - `AGENTS.md` has a new OneDrive section, and `THIRD-PARTY-NOTICES.md` lists MSAL.
 - The tests can see Core's internals again (`InternalsVisibleTo`).
+## [0.3.1] - 2026-12-07
+
+### Fixed
+
+- **The screen saver now starts while a Miracast session is open.** Windows keeps the display on during a Miracast session (`MiracastPowerManager.exe` holds a "display required" request), so it never starts the screen saver. The wallpaper app now starts it instead: once the computer has been idle for the wait time in Windows' Screen Saver Settings, plus 5 seconds so Windows gets the first chance. It uses the screen saver chosen there, starts it once per idle stretch, and doesn't start it over a full-screen app, game or presentation, or while the computer is locked. If "On resume, display logon screen" is on, the computer locks when the screen saver closes, as it would if Windows had started it. This only works while the wallpaper app is running.
+
+### Internal
+
+- `ScreenSaverFallback` (Core) decides when to start the screen saver; `IdleScreenSaverStarter` (Windows) checks every 5 seconds and starts it. New tests in `ScreenSaverFallbackTests`.
 
 ## [0.3.0] - 2026-12-02
 
@@ -91,7 +102,9 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.1...v0.4.0
+[0.3.1]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/releases/tag/v0.1.0
