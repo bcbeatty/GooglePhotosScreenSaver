@@ -1,4 +1,4 @@
-# GooglePhotosScreenSaver
+# Photos ScreenSaver
 
 Two Windows apps, written in C#, that show photos from the same list of local folders, and optionally from **OneDrive**:
 
@@ -27,6 +27,8 @@ Both the wallpaper and the screen saver can write two lines on each photo:
 
 Both apps can show photos from **OneDrive folders** as well as the folders on your PC, mixed into the same rotation.
 
+- **Local and OneDrive take turns.** When both have photos, the wallpaper and the screen saver alternate 1:1: one photo from your PC, then one from OneDrive, however many photos each has. Each source keeps its own cycle, shuffled or in order. To mix all photos into one cycle instead, clear **Alternate 1:1 with photos from the folders on your PC** on the **OneDrive** page of the settings window (`oneDrive.alternateWithLocal`).
+
 - **Only the list is read when scanning.** Each scan reads the names, sizes and dates of the photos in your OneDrive folders (subfolders included), but never their contents.
 - **Each photo is downloaded only when it's about to be shown**, then kept in a cache (`%LocalAppData%\PhotoWallpaper\cache\onedrive\photos`). When the cache reaches its size limit (1 GB by default, `oneDrive.cacheSizeMB`), the photos shown least recently are removed. They're downloaded again if they come up later.
 - **Read-only.** The app asks only for permission to read your files (`Files.Read`), and nothing in OneDrive is ever changed.
@@ -44,7 +46,7 @@ Microsoft only lets an app sign in to OneDrive once it's registered. You registe
 3. **Supported account types:** **Accounts in any organizational directory and personal Microsoft accounts**. (If you choose *Personal Microsoft accounts only*, also set `"tenant": "consumers"` in the `oneDrive` section of `settings.json`.)
 4. **Redirect URI:** choose the platform **Public client/native (mobile & desktop)**, and enter `http://localhost`.
 5. Click **Register**, then copy the **Application (client) ID** from the overview page.
-6. In **Photo Wallpaper Settings → OneDrive**, paste it into **Client ID** and click **Sign in...**. Approve the permission to read your files in the browser.
+6. Open the **OneDrive** page of the [settings window](#settings-window): right-click the tray icon and choose **Settings**, or run `PhotoWallpaperSettings.exe onedrive`. Paste it into **Client ID** and click **Sign in...**. Approve the permission to read your files in the browser.
 7. Click **Add folder...** to pick OneDrive folders (or type a path such as `/Pictures/Camera Roll` and click **Add path**), then **Apply**.
 
 The app has no client secret and needs no other API permissions. Microsoft shows the read-files permission when you first sign in.
@@ -82,7 +84,7 @@ All settings are edited in one window with six pages, listed down the left side:
 | Page | What you set |
 | --- | --- |
 | **Photo folders** | The shared folder list (subfolders included). Add, remove, and count the photos. Missing folders are marked *(not found)*. |
-| **OneDrive** | Client ID, sign in and out, OneDrive folders (with a folder picker), and the download cache's size (with **Clear**) |
+| **OneDrive** | Client ID, sign in and out, OneDrive folders (with a folder picker), whether local and OneDrive photos alternate 1:1, and the download cache's size (with **Clear**) |
 | **Wallpaper** | Change interval, picture position, rescan interval, shuffle, Start with Windows |
 | **HEIC photos** | Convert HEIC to JPG on or off, and the JPG quality |
 | **Screen saver** | Seconds per photo, Fit/Fill, shuffle, file-name caption, a **Preview** button, and a link to Windows Screen Saver Settings |
@@ -113,7 +115,7 @@ The apps fit in with Windows' own personalization settings:
 
 ## Build and run
 
-Requires Windows 10/11 and the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+Requires Windows 10/11 and the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0).
 
 ```powershell
 dotnet build -c Release
@@ -177,6 +179,7 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
     "clientId": "00000000-0000-0000-0000-000000000000",
     "tenant": "common",
     "folders": [ "/Pictures/Camera Roll" ],
+    "alternateWithLocal": true,
     "cacheSizeMB": 1024
   }
 }
@@ -205,6 +208,7 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
 | `oneDrive.clientId` | The **Application (client) ID** of your app registration (see [OneDrive](#onedrive)). Not set by default; OneDrive isn't used without it. |
 | `oneDrive.tenant` | Which accounts can sign in: `common` (default: personal and work/school), `consumers` (personal only), `organizations`, or a tenant ID. Must match the app registration. |
 | `oneDrive.folders` | OneDrive folders to use, e.g. `/Pictures/Camera Roll`, each including its subfolders. Empty by default. |
+| `oneDrive.alternateWithLocal` | When there are both local and OneDrive photos, show them in turn, 1:1: one from the local folders, then one from OneDrive, and so on, in the wallpaper and the screen saver. Each source keeps its own cycle (shuffled or in order), so the smaller one repeats sooner. `true` by default; `false` mixes all photos into one cycle, so the source with more photos shows up more often. |
 | `oneDrive.cacheSizeMB` | Most disk space downloaded OneDrive photos may use, `100` to `100000` (default `1024`). |
 
 The top-level settings (other than `folders`) apply to the wallpaper; the `screenSaver` section applies to the screen saver; `windowsTheme` applies to all of the apps. Each app saves only what it changed, plus the shared folder list, so none overwrites another.

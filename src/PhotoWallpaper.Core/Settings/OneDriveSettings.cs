@@ -27,6 +27,13 @@ public sealed class OneDriveSettings
     /// <summary>OneDrive folders to use, e.g. "/Pictures/Camera Roll". Subfolders are included.</summary>
     public List<string> Folders { get; set; } = new();
 
+    /// <summary>
+    /// When there are both local and OneDrive photos, show them in turn, 1:1 (one local, one OneDrive, ...), in the
+    /// wallpaper and the screen saver. Each source still has its own cycle, shuffled or in order. When false,
+    /// all photos are mixed into one cycle, so the source with more photos shows up more often.
+    /// </summary>
+    public bool AlternateWithLocal { get; set; } = true;
+
     /// <summary>Most disk space downloaded OneDrive photos may use; the least recently shown are removed first.</summary>
     public int CacheSizeMB { get; set; } = 1024;
 

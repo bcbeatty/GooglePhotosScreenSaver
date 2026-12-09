@@ -15,7 +15,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
   - **Read-only access** (`Files.Read`): nothing in OneDrive is changed.
   - **Offline or signed out:** cached OneDrive photos keep showing, and the tray app says once if you need to sign in again.
   - **Show current photo** opens a OneDrive photo in OneDrive in your browser.
-- **New settings:** `oneDrive.clientId` (none by default), `oneDrive.tenant` (`common`), `oneDrive.folders` (empty) and `oneDrive.cacheSizeMB` (1024). OneDrive needs a free, one-time app registration with Microsoft; its client ID goes in `oneDrive.clientId`. The README's OneDrive section has the steps.
+  - **Local and OneDrive take turns.** When both have photos, the wallpaper and the screen saver show one from your PC, then one from OneDrive, 1:1, so a large OneDrive library doesn't crowd out the photos on your PC (or the other way round). Each source keeps its own cycle, shuffled or in order. Turn it off on the **OneDrive** page (`oneDrive.alternateWithLocal`) to mix all photos into one cycle.
+- **New settings:** `oneDrive.clientId` (none by default), `oneDrive.tenant` (`common`), `oneDrive.folders` (empty), `oneDrive.alternateWithLocal` (`true`) and `oneDrive.cacheSizeMB` (1024). OneDrive needs a free, one-time app registration with Microsoft; its client ID goes in `oneDrive.clientId`. The README's OneDrive section has the steps.
 
 ### Changed
 
@@ -27,6 +28,10 @@ All notable changes to this project are recorded here. The format follows [Keep 
 - New `PhotoWallpaper.Core.OneDrive` namespace: `OneDriveClient` (Microsoft Graph listing and downloads, paging, retry on throttling), `OneDrivePhotoCache`, `OneDriveIndex` (the saved photo list), `OneDriveAuth` and `OneDriveService`. Tests use a fake Graph handler.
 - `AGENTS.md` has a new OneDrive section, and `THIRD-PARTY-NOTICES.md` lists MSAL.
 - The tests can see Core's internals again (`InternalsVisibleTo`).
+- All projects now target .NET 10 (from .NET 8), and CI builds with the .NET 10 SDK. Running the apps from a release build needs the .NET 10 Desktop Runtime.
+- `RotationPlanner` keeps one cycle per photo source and takes turns between them; new tests cover the alternation.
+- README: the OneDrive setup steps link to the settings window section and say how to open its OneDrive page.
+
 ## [0.3.1] - 2026-12-07
 
 ### Fixed

@@ -320,7 +320,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _localPhotos = localFiles;
         var all = localFiles.Concat(_oneDrivePhotos).ToList();
         var hadPhotos = _services.Planner.Count > 0;
-        _services.Planner.SetFiles(all, _services.Settings.Shuffle);
+        _services.Planner.SetFiles(all, _services.Settings.Shuffle, _services.Settings.OneDrive.AlternateWithLocal);
 
         // While a Windows theme or slideshow owns the desktop, leave its background alone.
         if (_pausedBecause != null) return;

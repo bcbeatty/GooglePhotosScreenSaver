@@ -31,6 +31,7 @@ public sealed partial class SettingsEditorForm
     };
     private readonly Label _odCacheUsed = new() { AutoSize = true, Anchor = AnchorStyles.Left, Padding = new Padding(0, 6, 0, 0), Tag = ThemeRole.Muted };
     private readonly Button _odClearCache = new() { Text = "Clear", AutoSize = true };
+    private readonly CheckBox _odAlternate = new() { Text = "Alternate 1:1 with photos from the folders on your PC", AutoSize = true };
 
     private OneDriveAuth? _odAuth;
 
@@ -53,6 +54,10 @@ public sealed partial class SettingsEditorForm
         AddRow(grid, "OneDrive folders:", _odFolders);
         AddRow(grid, "", Flow(_odBrowse, _odPath, _odAddPath, _odRemove));
         AddRow(grid, "", Note("Subfolders are included, as with the folders on your PC."));
+        AddRow(grid, "Mixing:", _odAlternate);
+        AddRow(grid, "", Note(
+            "When there are photos in both places, the wallpaper and the screen saver show one from your PC, then one " +
+            "from OneDrive, and so on, however many photos each has. Turn this off to mix them all into one rotation."));
         AddRow(grid, "Cache size:", Flow(_odCacheMB, Hint("MB"), _odClearCache, _odCacheUsed));
         AddRow(grid, "", Note("When the cache is full, the photos shown least recently are removed. They're downloaded again if needed."));
         page.Controls.Add(grid);
@@ -89,6 +94,7 @@ public sealed partial class SettingsEditorForm
         _odClientId.Text = s.OneDrive.ClientId ?? "";
         _odFolders.Items.Clear();
         foreach (var folder in s.OneDrive.Folders) _odFolders.Items.Add(folder);
+        _odAlternate.Checked = s.OneDrive.AlternateWithLocal;
         _odCacheMB.Value = Math.Clamp(s.OneDrive.CacheSizeMB, OneDriveSettings.MinimumCacheSizeMB, OneDriveSettings.MaximumCacheSizeMB);
         UpdateOneDriveCacheUsage();
         UpdateOneDriveButtons();
@@ -101,12 +107,14 @@ public sealed partial class SettingsEditorForm
         s.OneDrive.ClientId = clientId.Length == 0 ? null : clientId;
         s.OneDrive.Folders = _odFolders.Items.Cast<string>().ToList();
         s.OneDrive.CacheSizeMB = (int)_odCacheMB.Value;
+        s.OneDrive.AlternateWithLocal = _odAlternate.Checked;
     }
 
     private void WireOneDriveChangeTracking(EventHandler changed)
     {
         _odClientId.TextChanged += changed;
         _odCacheMB.ValueChanged += changed;
+        _odAlternate.CheckedChanged += changed;
     }
 
     /// <summary>Sign-in for the client ID currently typed in (it may not be saved yet).</summary>

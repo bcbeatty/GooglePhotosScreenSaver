@@ -120,7 +120,7 @@ internal sealed class SlideshowContext : ApplicationContext
     private List<string> UsePhotos(IReadOnlyList<OneDrivePhoto> oneDrive)
     {
         var files = _localPhotos.Concat(oneDrive.Select(p => p.Key)).ToList();
-        _planner.SetFiles(files, _settings.ScreenSaver.Shuffle);
+        _planner.SetFiles(files, _settings.ScreenSaver.Shuffle, _settings.OneDrive.AlternateWithLocal);
         return files;
     }
 
