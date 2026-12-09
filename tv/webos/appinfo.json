@@ -1,0 +1,13 @@
+{
+  "id": "io.github.bcbeatty.photoslideshow",
+  "version": "0.1.0",
+  "vendor": "Photo Wallpaper",
+  "type": "web",
+  "main": "index.html",
+  "title": "Photo Slideshow",
+  "icon": "images/icon.png",
+  "largeIcon": "images/largeIcon.png",
+  "bgColor": "#000000",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

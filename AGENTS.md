@@ -22,6 +22,7 @@ Photos come from a list of local folders, scanned recursively. There is no Googl
 | `src/PhotoWallpaper.Settings` | Standalone settings app | `net8.0-windows` |
 | `src/PhotoWallpaper.ScreenSaver` | Screen saver | `net8.0-windows` |
 | `tests/PhotoWallpaper.Tests` | xUnit tests for Core | `net8.0` |
+| `tv/webos` | Photo Slideshow, a webOS TV app (LG and webOS Hub TVs): OneDrive slideshow with captions. Plain JavaScript; see below. | webOS 23+ (Chromium-based) |
 
 Put logic in Core where it can be tested; keep the WinForms projects thin.
 
@@ -52,6 +53,17 @@ CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .N
 - Subscribe to Windows changes through `ThemeWatcher` and dispose it (SystemEvents keeps subscribers alive).
 - Setting the accent color and reading slideshow state rely on undocumented registry values and `IDesktopWallpaper::GetStatus`. Keep them best-effort: catch, log with `Debug.WriteLine`, never crash the tray app.
 - Anything that can change the wallpaper must respect the "paused because Windows took over" state in `TrayApplicationContext`.
+
+## webOS TV app (`tv/webos`)
+
+- **Plain JavaScript, no build step or modules.** webOS loads apps from local files, where ES modules can't be loaded. Each file in `js/lib/` registers itself on `window.PhotoTv` (and exports itself under Node), and `index.html` loads them with `<script>` tags in dependency order.
+- **Logic goes in `js/lib/`**, free of DOM and TV APIs, so `npm test` (Node's test runner, with fake `fetch`) can cover it. `js/app.js` is the UI only.
+- **Download only what's shown:** the photo on screen and the next one, at screen size via OneDrive thumbnails (which also turn HEIC into JPEG). Never fetch the rotation ahead.
+- **Sign-in is the device code flow** with the read-only `Files.Read` (+ `offline_access`) scope. The app registration needs "Allow public client flows".
+- **The place list is shared:** `scripts/build.js` copies `src/PhotoWallpaper.Core/Geo/places.tsv.gz` into the package. Don't commit a second copy. Caption rules (date format, "City, State" vs "City, Region, Country", population reach) must match the Windows apps; the tests check the same landmarks.
+- Calls to the TV's own services (`js/lib/tvpower.js`, the screen saver hold) are best effort and must never break the app outside webOS.
+- **Its version is its own:** set it in both `appinfo.json` and `package.json` (and the `install-tv` script's file name). Bump it when the TV app changes; the pull request rules (changelog, `Directory.Build.props`) still apply as for any change.
+- Test it with `npm test`. To see the UI, run `npm run build` and open `build/app/index.html` in Chromium with `--allow-file-access-from-files`.
 
 ## Other conventions
 

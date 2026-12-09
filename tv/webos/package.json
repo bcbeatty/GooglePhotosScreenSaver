@@ -1,0 +1,17 @@
+{
+  "name": "photo-slideshow-webos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Photo slideshow of OneDrive photos for webOS TVs (LG and webOS Hub TVs).",
+  "license": "UNLICENSED",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "build": "node scripts/build.js",
+    "package": "node scripts/build.js --package",
+    "install-tv": "ares-install --device tv dist/io.github.bcbeatty.photoslideshow_0.1.0_all.ipk",
+    "launch-tv": "ares-launch --device tv io.github.bcbeatty.photoslideshow"
+  },
+  "devDependencies": {
+    "@webos-tools/cli": "3.2.6"
+  }
+}
