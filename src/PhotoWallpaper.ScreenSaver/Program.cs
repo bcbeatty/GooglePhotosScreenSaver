@@ -42,6 +42,7 @@ internal static class Program
                 var previewSettings = store.Load();
                 Application.Run(new SlideshowContext(
                     previewSettings,
+                    paths,
                     new[] { PhotoWindow.ForPreview(arguments.WindowHandle, previewSettings.ScreenSaver) },
                     arguments.WindowHandle));
                 break;
@@ -55,7 +56,7 @@ internal static class Program
                     .ThenBy(s => s.Bounds.Top)
                     .Select(s => PhotoWindow.ForScreen(s, settings.ScreenSaver))
                     .ToList();
-                Application.Run(new SlideshowContext(settings, windows));
+                Application.Run(new SlideshowContext(settings, paths, windows));
                 break;
         }
     }

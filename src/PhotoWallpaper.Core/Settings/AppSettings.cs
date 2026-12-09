@@ -85,6 +85,15 @@ public sealed class AppSettings
         set => _screenSaver = value ?? new ScreenSaverSettings();
     }
 
+    private OneDriveSettings _oneDrive = new();
+
+    /// <summary>Photos from OneDrive, used alongside <see cref="Folders"/> by the wallpaper and the screen saver.</summary>
+    public OneDriveSettings OneDrive
+    {
+        get => _oneDrive;
+        set => _oneDrive = value ?? new OneDriveSettings();
+    }
+
     private ThemeSettings _windowsTheme = new();
 
     /// <summary>Light/dark appearance, accent color and how to behave when Windows changes the wallpaper.</summary>

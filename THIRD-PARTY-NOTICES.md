@@ -17,3 +17,4 @@ Changes: columns reduced to latitude, longitude, name, region, country and popul
 |---|---|---|
 | [MetadataExtractor](https://github.com/drewnoakes/metadata-extractor-dotnet) | Apache 2.0 | Reading the date taken and GPS position from photos |
 | [Magick.NET](https://github.com/dlemstra/Magick.NET) (ImageMagick, libheif) | Apache 2.0 / ImageMagick licence / LGPL | Decoding HEIC photos |
+| [Microsoft Authentication Library (MSAL.NET)](https://github.com/AzureAD/microsoft-authentication-library-for-dotnet) and its token cache extensions | MIT | Signing in to OneDrive |

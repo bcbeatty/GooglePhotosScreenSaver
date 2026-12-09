@@ -16,6 +16,7 @@ public static class SettingsEditing
         CopyChangedProperties(target, original, edited);
         CopyChangedProperties(target.ScreenSaver, original.ScreenSaver, edited.ScreenSaver);
         CopyChangedProperties(target.WindowsTheme, original.WindowsTheme, edited.WindowsTheme);
+        CopyChangedProperties(target.OneDrive, original.OneDrive, edited.OneDrive);
     }
 
     /// <summary>True when the user has changed anything compared to what was loaded.</summary>
@@ -30,9 +31,15 @@ public static class SettingsEditing
     {
         var warnings = new List<string>();
         var folders = settings.Folders.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
-        if (folders.Count == 0)
+        var oneDriveFolders = settings.OneDrive.Folders.Where(f => !string.IsNullOrWhiteSpace(f)).ToList();
+        if (folders.Count == 0 && oneDriveFolders.Count == 0)
         {
             warnings.Add("No photo folders are configured, so there is nothing to show.");
+        }
+
+        if (oneDriveFolders.Count > 0 && string.IsNullOrWhiteSpace(settings.OneDrive.ClientId))
+        {
+            warnings.Add("OneDrive folders are listed but there's no client ID, so OneDrive can't be used. See the OneDrive page.");
         }
 
         foreach (var folder in folders.Where(f => !Directory.Exists(Environment.ExpandEnvironmentVariables(f))))
@@ -56,7 +63,12 @@ public static class SettingsEditing
         {
             // Skip computed values and nested sections (handled separately).
             if (!property.CanRead || !property.CanWrite) continue;
-            if (property.PropertyType == typeof(ScreenSaverSettings) || property.PropertyType == typeof(ThemeSettings)) continue;
+            if (property.PropertyType == typeof(ScreenSaverSettings) ||
+                property.PropertyType == typeof(ThemeSettings) ||
+                property.PropertyType == typeof(OneDriveSettings))
+            {
+                continue;
+            }
 
             var before = Serialize(property.GetValue(original));
             var after = Serialize(property.GetValue(edited));

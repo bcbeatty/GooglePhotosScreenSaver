@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using PhotoWallpaper.Core.Conversion;
+using PhotoWallpaper.Core.OneDrive;
 using PhotoWallpaper.Core.Scanning;
 using PhotoWallpaper.Core.Theming;
 using PhotoWallpaper.Windows;
@@ -32,8 +33,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
     // Windows reports every background change, ours included; wait for it to settle before comparing.
     private readonly Timer _desktopChangedDebounce = new() { Interval = 1500 };
 
-    /// <summary>The photo on each monitor, left to right. One entry when the same photo is on all monitors.</summary>
+    /// <summary>
+    /// The photo on each monitor, left to right. One entry when the same photo is on all monitors.
+    /// A local file path, or a OneDrive photo key (see <see cref="OneDrivePhotoKey"/>).
+    /// </summary>
     private IReadOnlyList<string> _currentPhotos = Array.Empty<string>();
+
+    /// <summary>Photos from the local folders (including converted HEIC JPGs).</summary>
+    private IReadOnlyList<string> _localPhotos = Array.Empty<string>();
+
+    /// <summary>Photos from OneDrive, as keys; each is downloaded only when it's about to be shown.</summary>
+    private IReadOnlyList<string> _oneDrivePhotos = Array.Empty<string>();
+
+    /// <summary>What OneDrive is doing right now (listing, downloading), for the tooltip.</summary>
+    private string? _oneDriveStatus;
+
+    /// <summary>The "sign in to OneDrive again" balloon is shown once per run, not on every change.</summary>
+    private bool _oneDriveSignInNotified;
 
     /// <summary>
     /// The files actually handed to Windows. With the date/place turned on these are the captioned copies
@@ -146,6 +162,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private async Task StartAsync()
     {
+        // Start with the saved OneDrive list so its photos are available straight away (it's refreshed in the scan).
+        _oneDrivePhotos = _services.OneDrive.LoadSavedList().Select(p => p.Key).ToList();
         ApplySchedule();
         await RescanAsync(showResult: false);
 
@@ -243,7 +261,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 var result = await Task.Run(
                     () => PhotoScanner.Scan(settings.Folders, settings.ConvertHeicToJpg, _shutdown.Token), _shutdown.Token);
 
-                _missingFolders = result.MissingFolders;
+                var missing = result.MissingFolders.ToList();
+                _missingFolders = missing;
                 UsePhotos(result.Files);
 
                 // At the end of the scan, convert HEIC photos that have no JPG yet, then add the new JPGs.
@@ -258,12 +277,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
                         settings.HeicConvertToTempFolder ? HeicOutput.DefaultTempFolder : null);
                 }
 
+                // Then list the OneDrive folders: names and dates only, no photos are downloaded here.
+                var oneDrive = await ScanOneDriveAsync();
+                missing.AddRange(oneDrive.MissingFolders.Select(f => "OneDrive " + f));
+                _missingFolders = missing;
+
                 if (showResult && !_rescanQueued)
                 {
                     var text = $"Found {result.Files.Count + converted} photo(s) in {settings.Folders.Count} folder(s).";
                     if (converted > 0) text += $" Added {converted} HEIC photo(s) as JPG.";
-                    if (result.MissingFolders.Count > 0) text += $" Not found: {string.Join(", ", result.MissingFolders)}";
-                    Notify("Photo Wallpaper", text, result.MissingFolders.Count > 0 ? ToolTipIcon.Warning : ToolTipIcon.Info);
+                    if (settings.OneDrive.IsConfigured) text += $" OneDrive: {oneDrive.Photos.Count} photo(s).";
+                    if (oneDrive.Problem != null) text += " " + oneDrive.Problem;
+                    if (missing.Count > 0) text += $" Not found: {string.Join(", ", missing)}";
+                    var warn = missing.Count > 0 || oneDrive.Problem != null;
+                    Notify("Photo Wallpaper", text, warn ? ToolTipIcon.Warning : ToolTipIcon.Info);
                 }
             }
             while (_rescanQueued);
@@ -284,19 +311,63 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    /// <summary>Hands a new photo set to the rotation, changing the wallpaper if a current photo is gone.</summary>
-    private void UsePhotos(IReadOnlyList<string> files)
+    /// <summary>
+    /// Hands a new set of local photos to the rotation, together with the OneDrive photos, changing the
+    /// wallpaper if a current photo is gone.
+    /// </summary>
+    private void UsePhotos(IReadOnlyList<string> localFiles)
     {
+        _localPhotos = localFiles;
+        var all = localFiles.Concat(_oneDrivePhotos).ToList();
         var hadPhotos = _services.Planner.Count > 0;
-        _services.Planner.SetFiles(files, _services.Settings.Shuffle);
+        _services.Planner.SetFiles(all, _services.Settings.Shuffle, _services.Settings.OneDrive.AlternateWithLocal);
 
         // While a Windows theme or slideshow owns the desktop, leave its background alone.
         if (_pausedBecause != null) return;
 
-        var available = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
-        if (!hadPhotos || _currentPhotos.Count == 0 || _currentPhotos.Any(p => !available.Contains(p) || !File.Exists(p)))
+        var available = new HashSet<string>(all, StringComparer.OrdinalIgnoreCase);
+        if (!hadPhotos || _currentPhotos.Count == 0 || _currentPhotos.Any(p => !available.Contains(p) || !IsAvailable(p)))
         {
             ShowNextWallpaper(restartTimer: true);
+        }
+    }
+
+    private bool IsAvailable(string photo) => _services.OneDrive.IsAvailable(photo);
+
+    /// <summary>
+    /// Lists the OneDrive folders again and updates the rotation. If OneDrive can't be reached or the sign-in
+    /// expired, the saved list is kept, so photos already downloaded keep showing.
+    /// </summary>
+    private async Task<OneDriveScanResult> ScanOneDriveAsync()
+    {
+        if (!_services.Settings.OneDrive.IsConfigured && _oneDrivePhotos.Count == 0) return OneDriveScanResult.NotConfigured;
+
+        var progress = new Progress<int>(count =>
+        {
+            _oneDriveStatus = $"listing OneDrive: {count} photos";
+            UpdateTooltip();
+        });
+
+        try
+        {
+            var result = await _services.OneDrive.ScanAsync(progress, _shutdown.Token);
+            _oneDrivePhotos = result.Photos.Select(p => p.Key).ToList();
+            UsePhotos(_localPhotos);
+
+            if (result.SignInRequired && !_oneDriveSignInNotified)
+            {
+                _oneDriveSignInNotified = true;
+                Notify("OneDrive sign-in needed",
+                    (result.Problem ?? "Sign in to OneDrive again.") + " OneDrive photos already downloaded still show.",
+                    ToolTipIcon.Warning);
+            }
+
+            return result;
+        }
+        finally
+        {
+            _oneDriveStatus = null;
+            UpdateTooltip();
         }
     }
 
@@ -371,7 +442,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (_pausedBecause != null) return;
 
         var monitors = DesktopWallpaper.GetMonitors();
-        if (_currentPhotos.Count == PhotosNeeded(monitors) && _currentPhotos.All(File.Exists))
+        if (_currentPhotos.Count == PhotosNeeded(monitors) && _currentPhotos.All(IsAvailable))
         {
             _ = ApplyWallpaperAsync(_currentPhotos, monitors);
         }
@@ -382,8 +453,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     /// <summary>
-    /// Draws the date and place onto each monitor's picture (on a background thread), then hands the
-    /// images to Windows. If a newer change starts meanwhile, this one is dropped.
+    /// Gets each photo as a local file (downloading OneDrive photos that aren't cached yet), draws the date and
+    /// place onto each monitor's picture (on a background thread), then hands the images to Windows.
+    /// If a newer change starts meanwhile, this one is dropped.
     /// </summary>
     private async Task ApplyWallpaperAsync(IReadOnlyList<string> photos, IReadOnlyList<WallpaperMonitor> monitors)
     {
@@ -392,16 +464,33 @@ internal sealed class TrayApplicationContext : ApplicationContext
         var primary = Screen.PrimaryScreen?.Bounds ?? new Rectangle(0, 0, 1920, 1080);
         var layout = WallpaperComposer.CurrentScreenLayout();
 
+        var shown = new List<string>();
+        var files = new List<string>();
+        foreach (var photo in photos)
+        {
+            if (await GetLocalFileAsync(photo, shown) is { } resolved)
+            {
+                shown.Add(resolved.Photo);
+                files.Add(resolved.File);
+            }
+        }
+
+        if (version != _applyVersion || _pausedBecause != null || files.Count == 0)
+        {
+            UpdateTooltip();
+            return;
+        }
+
         ComposedWallpaper composed;
         try
         {
-            composed = await Task.Run(() => _composer.Compose(photos, monitors, settings, primary));
+            composed = await Task.Run(() => _composer.Compose(files, monitors, settings, primary));
         }
         catch (Exception ex)
         {
             // A photo GDI+ can't draw still makes a good wallpaper without the caption.
             Debug.WriteLine($"Could not add the caption: {ex}");
-            composed = new ComposedWallpaper(photos, settings.WallpaperStyle);
+            composed = new ComposedWallpaper(files, settings.WallpaperStyle);
         }
 
         // A newer change started, or Windows took over the desktop while the pictures were being drawn.
@@ -410,10 +499,10 @@ internal sealed class TrayApplicationContext : ApplicationContext
         try
         {
             DesktopWallpaper.Apply(composed.Images, composed.Style, monitors);
-            _currentPhotos = photos;
-            _currentWallpaperFiles = composed.Images;
+            _currentPhotos = shown;
+            _currentWallpaperFiles = composed.Images.Concat(files).ToList();
             _screenLayout = layout;
-            if (settings.WindowsTheme.AccentFromPhoto) UpdateAccentColor(PhotoOnPrimaryMonitor(photos, monitors));
+            if (settings.WindowsTheme.AccentFromPhoto) UpdateAccentColor(PhotoOnPrimaryMonitor(files, monitors));
         }
         catch (Exception ex)
         {
@@ -425,6 +514,73 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private static (Core.Settings.WallpaperStyle, bool, bool) AppearanceOf(Core.Settings.AppSettings settings) =>
         (settings.WallpaperStyle, settings.ShowDate, settings.ShowLocation);
+
+    /// <summary>
+    /// The local file for a photo: a local photo as it is, or a OneDrive photo from the cache, downloaded now if
+    /// needed. If it can't be had (offline, sign-in expired, deleted), another photo that's ready without a
+    /// download is used instead. Returns null if there's none.
+    /// </summary>
+    private async Task<(string Photo, string File)?> GetLocalFileAsync(string photo, IReadOnlyCollection<string> alreadyChosen)
+    {
+        var candidate = photo;
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            var downloading = OneDrivePhotoKey.IsOneDrive(candidate) &&
+                              _services.OneDrive.Find(candidate) is { } item && !_services.OneDrive.Cache.IsCached(item);
+            try
+            {
+                if (downloading)
+                {
+                    _oneDriveStatus = "downloading from OneDrive";
+                    UpdateTooltip();
+                }
+
+                return (candidate, await _services.OneDrive.GetLocalFileAsync(candidate, _shutdown.Token));
+            }
+            catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+            {
+                return null;
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Could not get '{OneDrivePhotoKey.FileNameOf(candidate)}': {ex.Message}");
+                if (ex is OneDriveSignInRequiredException && !_oneDriveSignInNotified)
+                {
+                    _oneDriveSignInNotified = true;
+                    Notify("OneDrive sign-in needed", ex.Message + " OneDrive photos already downloaded still show.", ToolTipIcon.Warning);
+                }
+            }
+            finally
+            {
+                if (downloading) _oneDriveStatus = null;
+            }
+
+            // Fall back to a photo that doesn't need downloading.
+            var replacement = NextReadyPhoto(alreadyChosen);
+            if (replacement == null) return null;
+            candidate = replacement;
+        }
+
+        return null;
+    }
+
+    /// <summary>The next photo in the rotation that can be shown without a download: local, or already cached.</summary>
+    private string? NextReadyPhoto(IReadOnlyCollection<string> exclude)
+    {
+        for (var i = 0; i < _services.Planner.Count; i++)
+        {
+            var next = _services.Planner.Next();
+            if (next == null) return null;
+            if (exclude.Contains(next, StringComparer.OrdinalIgnoreCase)) continue;
+
+            var ready = OneDrivePhotoKey.IsOneDrive(next)
+                ? _services.OneDrive.Find(next) is { } item && _services.OneDrive.Cache.IsCached(item)
+                : File.Exists(next);
+            if (ready) return next;
+        }
+
+        return null;
+    }
 
     /// <summary>
     /// Picks one different photo per monitor, skipping files deleted since the last scan.
@@ -439,7 +595,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             if (batch.Count == 0) break;
             foreach (var photo in batch)
             {
-                if (!File.Exists(photo)) continue;
+                if (!IsAvailable(photo)) continue;
                 if (canBeDistinct && photos.Contains(photo, StringComparer.OrdinalIgnoreCase)) continue;
                 photos.Add(photo);
             }
@@ -531,21 +687,36 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private void BuildCurrentPhotosMenu()
     {
         _openCurrentItem.DropDownItems.Clear();
-        var photos = _currentPhotos.Where(File.Exists).ToList();
+        var photos = _currentPhotos.Where(IsAvailable).ToList();
         _openCurrentItem.Enabled = photos.Count > 0;
         _openCurrentItem.Text = photos.Count > 1 ? "Show current photos in folder" : "Show current photo in folder";
         for (var i = 0; i < photos.Count; i++)
         {
             var photo = photos[i];
-            var label = photos.Count > 1 ? $"Monitor {i + 1}: {Path.GetFileName(photo)}" : Path.GetFileName(photo);
+            var name = OneDrivePhotoKey.FileNameOf(photo) + (OneDrivePhotoKey.IsOneDrive(photo) ? " (OneDrive)" : "");
+            var label = photos.Count > 1 ? $"Monitor {i + 1}: {name}" : name;
             _openCurrentItem.DropDownItems.Add(label, null, (_, _) => Reveal(photo));
         }
     }
 
-    private static void Reveal(string path)
+    /// <summary>Shows a local photo in Explorer, or opens a OneDrive photo in OneDrive in the browser.</summary>
+    private void Reveal(string photo)
     {
-        if (!File.Exists(path)) return;
-        Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{path}\"") { UseShellExecute = true });
+        try
+        {
+            if (OneDrivePhotoKey.IsOneDrive(photo))
+            {
+                if (_services.OneDrive.WebUrlOf(photo) is { } url) Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+                return;
+            }
+
+            if (!File.Exists(photo)) return;
+            Process.Start(new ProcessStartInfo("explorer.exe", $"/select,\"{photo}\"") { UseShellExecute = true });
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"Could not show '{photo}': {ex.Message}");
+        }
     }
 
     private void ShowSettings()
@@ -584,6 +755,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
                 ? "Photo Wallpaper - no photos found"
                 : $"Photo Wallpaper - {count} photos, {state}";
         if (_conversionStatus != null) text += $" ({_conversionStatus})";
+        if (_oneDriveStatus != null) text += $" ({_oneDriveStatus})";
         if (_missingFolders.Count > 0) text += $" ({_missingFolders.Count} folder(s) missing)";
 
         // NotifyIcon.Text is limited to 127 characters.

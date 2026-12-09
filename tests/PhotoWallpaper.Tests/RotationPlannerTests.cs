@@ -1,3 +1,4 @@
+using PhotoWallpaper.Core.OneDrive;
 using PhotoWallpaper.Core.Rotation;
 
 namespace PhotoWallpaper.Tests;
@@ -72,5 +73,85 @@ public class RotationPlannerTests
         planner.Next(); // b
         planner.SetFiles(new[] { "a.jpg", "b.jpg", "e.jpg" }, shuffle: false);
         Assert.Equal("e.jpg", planner.Next());
+    }
+
+    private static readonly string[] Local = { "a.jpg", "b.jpg", "c.jpg", "d.jpg", "e.jpg" };
+
+    private static readonly string[] Cloud =
+    {
+        OneDrivePhotoKey.Create("drive", "1", "x.jpg"),
+        OneDrivePhotoKey.Create("drive", "2", "y.jpg"),
+    };
+
+    private static string[] Mixed => Local.Concat(Cloud).ToArray();
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Alternating_takes_turns_between_local_and_OneDrive(bool shuffle)
+    {
+        var planner = new RotationPlanner(new Random(7));
+        planner.SetFiles(Mixed, shuffle, alternateSources: true);
+
+        var shown = Enumerable.Range(0, 20).Select(_ => planner.Next()!).ToArray();
+
+        for (var i = 0; i < shown.Length; i++)
+        {
+            Assert.Equal(i % 2 == 1, OneDrivePhotoKey.IsOneDrive(shown[i]));
+        }
+
+        // Each source still cycles through all of its own photos.
+        Assert.Equal(Local.OrderBy(f => f), shown.Where((_, i) => i % 2 == 0).Take(Local.Length).OrderBy(f => f));
+        Assert.Equal(Cloud.OrderBy(f => f), shown.Where((_, i) => i % 2 == 1).Take(Cloud.Length).OrderBy(f => f));
+    }
+
+    [Fact]
+    public void Alternating_in_order_keeps_each_source_in_order()
+    {
+        var planner = new RotationPlanner();
+        planner.SetFiles(Mixed, shuffle: false, alternateSources: true);
+        var shown = Enumerable.Range(0, 6).Select(_ => planner.Next()).ToArray();
+        Assert.Equal(new[] { "a.jpg", Cloud[0], "b.jpg", Cloud[1], "c.jpg", Cloud[0] }, shown);
+    }
+
+    [Fact]
+    public void Alternating_with_one_source_behaves_as_before()
+    {
+        var planner = new RotationPlanner();
+        planner.SetFiles(Files, shuffle: false, alternateSources: true);
+        var shown = Enumerable.Range(0, 5).Select(_ => planner.Next()).ToArray();
+        Assert.Equal(new[] { "a.jpg", "b.jpg", "c.jpg", "d.jpg", "a.jpg" }, shown);
+    }
+
+    [Fact]
+    public void Without_alternating_sources_share_one_cycle()
+    {
+        var planner = new RotationPlanner();
+        planner.SetFiles(Mixed, shuffle: false);
+        var shown = Enumerable.Range(0, Mixed.Length).Select(_ => planner.Next()).ToArray();
+        Assert.Equal(Mixed, shown);
+    }
+
+    [Fact]
+    public void Alternating_continues_with_the_other_source_after_a_rescan()
+    {
+        var planner = new RotationPlanner();
+        planner.SetFiles(Mixed, shuffle: false, alternateSources: true);
+        planner.Next(); // a.jpg (local)
+
+        planner.SetFiles(Mixed.Append("f.jpg").ToArray(), shuffle: false, alternateSources: true);
+        Assert.True(OneDrivePhotoKey.IsOneDrive(planner.Next()));
+    }
+
+    [Fact]
+    public void Alternating_batch_gives_distinct_photos_from_both_sources()
+    {
+        var planner = new RotationPlanner(new Random(3));
+        planner.SetFiles(Mixed, shuffle: true, alternateSources: true);
+        for (var round = 0; round < 10; round++)
+        {
+            var batch = planner.NextBatch(3);
+            Assert.Equal(3, batch.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        }
     }
 }
