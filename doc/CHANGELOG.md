@@ -4,6 +4,8 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-09
+
 ### Added
 
 - **Photo Slideshow for webOS TVs** (`tv/webos`): a TV app for LG TVs and TVs "powered by webOS Hub" (for example Sansui) that shows a full-screen slideshow of OneDrive photos.
@@ -96,7 +98,8 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.1...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.1.0...v0.2.0
