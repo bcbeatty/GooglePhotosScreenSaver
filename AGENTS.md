@@ -16,12 +16,12 @@ Photos come from a list of local folders, scanned recursively, and optionally fr
 
 | Project | Role | Target |
 | --- | --- | --- |
-| `src/PhotoWallpaper.Core` | Settings, folder scanning, HEIC conversion, rotation, screen saver arguments, OneDrive (Graph client, sign-in, download cache). No UI. | `net8.0` |
-| `src/PhotoWallpaper.Windows` | Shared WinForms: settings window, folder list editor, startup registration | `net8.0-windows` |
-| `src/PhotoWallpaper` | Tray app, `IDesktopWallpaper` per-monitor wallpaper | `net8.0-windows` |
-| `src/PhotoWallpaper.Settings` | Standalone settings app | `net8.0-windows` |
-| `src/PhotoWallpaper.ScreenSaver` | Screen saver | `net8.0-windows` |
-| `tests/PhotoWallpaper.Tests` | xUnit tests for Core | `net8.0` |
+| `src/PhotoWallpaper.Core` | Settings, folder scanning, HEIC conversion, rotation, screen saver arguments, OneDrive (Graph client, sign-in, download cache). No UI. | `net10.0` |
+| `src/PhotoWallpaper.Windows` | Shared WinForms: settings window, folder list editor, startup registration | `net10.0-windows` |
+| `src/PhotoWallpaper` | Tray app, `IDesktopWallpaper` per-monitor wallpaper | `net10.0-windows` |
+| `src/PhotoWallpaper.Settings` | Standalone settings app | `net10.0-windows` |
+| `src/PhotoWallpaper.ScreenSaver` | Screen saver | `net10.0-windows` |
+| `tests/PhotoWallpaper.Tests` | xUnit tests for Core | `net10.0` |
 
 Put logic in Core where it can be tested; keep the WinForms projects thin.
 
@@ -32,7 +32,7 @@ dotnet build PhotoWallpaper.sln -c Release
 dotnet test PhotoWallpaper.sln -c Release
 ```
 
-CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .NET 8 SDK, then publishes all three apps. On pull requests, `.github/workflows/pr-checks.yml` also runs the **Changelog and version** check (see Pull requests). Keep the build at zero warnings, including the xUnit analyzers (use `async` tests instead of `Task.Wait()` / `.Result`).
+CI (`.github/workflows/build.yml`) runs the same on `windows-latest` with the .NET 10 SDK, then publishes all three apps. On pull requests, `.github/workflows/pr-checks.yml` also runs the **Changelog and version** check (see Pull requests). Keep the build at zero warnings, including the xUnit analyzers (use `async` tests instead of `Task.Wait()` / `.Result`).
 
 ## Rules for the settings file
 

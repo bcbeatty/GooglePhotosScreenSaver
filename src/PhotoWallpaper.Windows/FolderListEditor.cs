@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using PhotoWallpaper.Core.Scanning;
 
 namespace PhotoWallpaper.Windows;
@@ -42,8 +43,10 @@ public sealed class FolderListEditor : UserControl
     public event EventHandler? FoldersChanged;
 
     /// <summary>When it returns true, "Count photos" also counts HEIC photos that have no JPG.</summary>
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public Func<bool>? IncludeHeicInCount { get; set; }
 
+    [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
     public IReadOnlyList<string> Folders
     {
         get => _folders.Items.Cast<FolderItem>().Select(f => f.Path).ToList();

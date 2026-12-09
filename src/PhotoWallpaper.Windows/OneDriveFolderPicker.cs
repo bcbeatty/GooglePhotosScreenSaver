@@ -47,7 +47,7 @@ internal sealed class OneDriveFolderPicker : Form
         _tree.AfterSelect += (_, _) => _ok.Enabled = _tree.SelectedNode?.Tag is string;
         _tree.NodeMouseDoubleClick += (_, e) =>
         {
-            if (e.Node.Nodes.Count == 0 && e.Node.Tag is string)
+            if (e.Node is { } node && node.Nodes.Count == 0 && node.Tag is string)
             {
                 DialogResult = DialogResult.OK;
                 Close();
@@ -67,9 +67,11 @@ internal sealed class OneDriveFolderPicker : Form
 
     private async Task LoadChildrenAsync(TreeNode node)
     {
-        if (node.Nodes.Count != 1 || node.Nodes[0].Text != Placeholder || node.Tag is not string path) return;
+        if (node.Nodes.Count != 1 || node.Tag is not string path) return;
+        var placeholder = node.Nodes[0];
+        if (placeholder is null || placeholder.Text != Placeholder) return;
 
-        node.Nodes[0].Text = "Loading...";
+        placeholder.Text = "Loading...";
         _status.Text = "";
         try
         {
