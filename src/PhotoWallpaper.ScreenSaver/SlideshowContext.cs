@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using PhotoWallpaper.Core.Captions;
 using PhotoWallpaper.Core.Conversion;
 using PhotoWallpaper.Core.OneDrive;
 using PhotoWallpaper.Core.Rotation;
@@ -28,11 +29,14 @@ internal sealed class SlideshowContext : ApplicationContext
     private readonly CancellationTokenSource _shutdown = new();
     private readonly Point _startCursor = Cursor.Position;
     private readonly IntPtr _previewParent;
+    private readonly AppPaths _paths;
+    private PhotoDateIndex _photoDates = new();
     private bool _exiting;
 
     public SlideshowContext(AppSettings settings, AppPaths paths, IReadOnlyList<PhotoWindow> windows, IntPtr previewParent = default)
     {
         _settings = settings;
+        _paths = paths;
         _oneDrive = new OneDriveService(paths, () => settings.OneDrive, Http);
         _windows = windows;
         _previewParent = previewParent;
@@ -73,6 +77,13 @@ internal sealed class SlideshowContext : ApplicationContext
         {
             // findHeicWithoutJpg: HEIC photos with no JPG are shown directly (decoded in memory).
             result = await Task.Run(() => PhotoScanner.Scan(_settings.Folders, findHeicWithoutJpg: true, _shutdown.Token));
+
+            // "On this day" starts with the photo dates already read (mostly by the wallpaper app).
+            if (_settings.OnThisDay.IsActive)
+            {
+                _photoDates = await Task.Run(() => PhotoDateIndex.Load(_paths.PhotoDatesFile));
+                _planner.UseOnThisDay(OnThisDay.DateSource(_photoDates, _oneDrive), () => _settings.OnThisDay);
+            }
         }
         catch (OperationCanceledException)
         {
@@ -113,6 +124,23 @@ internal sealed class SlideshowContext : ApplicationContext
 
         ShowNext();
         _timer.Start();
+        if (_settings.OnThisDay.IsActive && !IsPreview) _ = UpdatePhotoDatesAsync();
+    }
+
+    /// <summary>Reads the dates of photos not read before, in the background, so they can join "on this day".</summary>
+    private async Task UpdatePhotoDatesAsync()
+    {
+        var photos = _localPhotos;
+        try
+        {
+            var read = await Task.Run(() => _photoDates.Update(photos, _shutdown.Token));
+            if (read == 0 || _exiting) return;
+            _planner.RefreshOnThisDay();
+            await Task.Run(() => _photoDates.Save(_paths.PhotoDatesFile));
+        }
+        catch (OperationCanceledException)
+        {
+        }
     }
 
     private bool IsPreview => _previewParent != IntPtr.Zero;

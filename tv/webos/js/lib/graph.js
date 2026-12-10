@@ -124,6 +124,8 @@
               f: path,
               t: (item.photo && item.photo.takenDateTime) || item.createdDateTime || null,
             };
+            // No date taken: "t" is when the file was added, which is fine for the caption but not "on this day".
+            if (!(item.photo && item.photo.takenDateTime) && record.t) record.c = 1;
             if (item.location && typeof item.location.latitude === "number" && typeof item.location.longitude === "number") {
               record.la = item.location.latitude;
               record.lo = item.location.longitude;

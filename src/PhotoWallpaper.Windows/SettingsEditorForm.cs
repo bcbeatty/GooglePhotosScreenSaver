@@ -13,6 +13,7 @@ public enum SettingsPage
     Wallpaper,
     Heic,
     ScreenSaver,
+    OnThisDay,
     Theme,
 }
 
@@ -140,6 +141,7 @@ public sealed partial class SettingsEditorForm : Form
         AddPage("Wallpaper", BuildWallpaperPage());
         AddPage("HEIC photos", BuildHeicPage());
         AddPage("Screen saver", BuildScreenSaverPage());
+        AddPage("On this day", BuildOnThisDayPage());
         AddPage("Windows theme", BuildThemePage());
 
         _nav.ItemHeight = Math.Max(_nav.Font.Height * 2, 28);
@@ -434,6 +436,8 @@ public sealed partial class SettingsEditorForm : Form
             _ssShowLocation.Checked = ss.ShowLocation;
             _ssShowFileName.Checked = ss.ShowFileName;
 
+            LoadOnThisDayValues(s);
+
             var theme = s.WindowsTheme;
             _appearance.SelectedIndex = (int)theme.Appearance;
             _accentFromPhoto.Checked = theme.AccentFromPhoto;
@@ -474,6 +478,8 @@ public sealed partial class SettingsEditorForm : Form
         s.ScreenSaver.ShowLocation = _ssShowLocation.Checked;
         s.ScreenSaver.ShowFileName = _ssShowFileName.Checked;
 
+        ReadOnThisDayValues(s);
+
         s.WindowsTheme.Appearance = (AppearanceMode)Math.Max(0, _appearance.SelectedIndex);
         s.WindowsTheme.AccentFromPhoto = _accentFromPhoto.Checked;
         s.WindowsTheme.PauseWhenWindowsChangesWallpaper = _pauseOnThemeChange.Checked;
@@ -506,6 +512,7 @@ public sealed partial class SettingsEditorForm : Form
 
         _folders.FoldersChanged += changed;
         WireOneDriveChangeTracking(changed);
+        WireOnThisDayChangeTracking(changed);
 
         // Preview the appearance straight away; it is saved with the other settings.
         _appearance.SelectedIndexChanged += (_, _) =>
@@ -518,6 +525,7 @@ public sealed partial class SettingsEditorForm : Form
     {
         _heicQuality.Enabled = _convertHeic.Checked;
         _heicToTemp.Enabled = _convertHeic.Checked;
+        UpdateOnThisDayState();
         var dirty = IsDirty;
         _apply.Enabled = dirty;
         Text = dirty ? "Photo Wallpaper - Settings *" : "Photo Wallpaper - Settings";

@@ -64,6 +64,7 @@ The app has no client secret and needs no other API permissions. Microsoft shows
 - Tray menu: **Next wallpaper**, **Pause/Resume**, **Rescan folders**, **Show current photo(s) in folder** (one entry per monitor), **Settings**, **Exit**.
 - Optional **Start with Windows**.
 - Optional **HEIC to JPG conversion** for iPhone photos (see below).
+- **On this day** (see below): photos taken around today's date, in any year, come up most of the time.
 
 Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`, `.tif`, `.tiff`. Hidden and system files and folders are skipped, as are folders you don't have permission to read.
 
@@ -79,9 +80,18 @@ Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`,
 - Works in the small preview in Windows' Screen Saver Settings, and its **Settings...** button opens the screen saver's options.
 - Closes on any key press, click, or mouse movement of more than a few pixels.
 
+## On this day
+
+Photos taken around today's date in earlier years (and this one) come up most of the time, in the wallpaper, the screen saver and the TV app. By default a photo matches when its month and day fall from **3 days before** today's date to **7 days after**: on December 10, photos from December 7 to December 17 of any year. **80%** of the photos shown are picked from the matches and the rest from all the other photos, so the rotation still moves through your whole library. With no matches, nothing changes.
+
+- The date is the one the camera recorded: the EXIF date for photos on your PC, and the date OneDrive reports for OneDrive photos. Photos without one (scans, screenshots, some downloads) never match; the file's own date isn't used, because it usually says when the file was copied.
+- The wallpaper app reads each local photo's date once, after a scan, and keeps the dates in `%LocalAppData%\PhotoWallpaper\cache\photo-dates.json`. The first time, that can take a few minutes for a large library, and photos join in as their dates are read. After that only new or changed photos are read. The screen saver uses the same file and reads any photos it doesn't list in the background.
+- The window moves with the date by itself, including across New Year. A photo from February 29 counts as February 28 in other years.
+- Turn it off, or change the range and the share, on the **On this day** page of the settings window (`onThisDay` in `settings.json`), or under **On this day** in the TV app's Settings.
+
 ## Settings window
 
-All settings are edited in one window with six pages, listed down the left side:
+All settings are edited in one window with seven pages, listed down the left side:
 
 | Page | What you set |
 | --- | --- |
@@ -90,11 +100,12 @@ All settings are edited in one window with six pages, listed down the left side:
 | **Wallpaper** | Change interval, picture position, rescan interval, shuffle, Start with Windows |
 | **HEIC photos** | Convert HEIC to JPG on or off, and the JPG quality |
 | **Screen saver** | Seconds per photo, Fit/Fill, shuffle, file-name caption, a **Preview** button, and a link to Windows Screen Saver Settings |
+| **On this day** | On or off, how many days before and after today's date count, and what share of the photos come from them (see [On this day](#on-this-day)) |
 | **Windows theme** | Light/dark appearance, accent color from the photo, pausing for Windows themes, and **Save as Windows theme** (see below) |
 
 You can open it in three ways:
 
-- **`PhotoWallpaperSettings.exe`**, the standalone settings app. It works whether or not the wallpaper app is running. You can open a specific page with `PhotoWallpaperSettings.exe screensaver` (or `folders`, `onedrive`, `wallpaper`, `heic`, `theme`).
+- **`PhotoWallpaperSettings.exe`**, the standalone settings app. It works whether or not the wallpaper app is running. You can open a specific page with `PhotoWallpaperSettings.exe screensaver` (or `folders`, `onedrive`, `wallpaper`, `heic`, `onthisday`, `theme`).
 - **Settings...** in the wallpaper app's tray menu, or double-click the tray icon.
 - **Settings...** for PhotoScreenSaver in Windows Screen Saver Settings. This opens on the Screen saver page.
 
@@ -183,6 +194,12 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
     "folders": [ "/Pictures/Camera Roll" ],
     "alternateWithLocal": true,
     "cacheSizeMB": 1024
+  },
+  "onThisDay": {
+    "enabled": true,
+    "daysBefore": 3,
+    "daysAfter": 7,
+    "percent": 80
   }
 }
 ```
@@ -212,8 +229,11 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
 | `oneDrive.folders` | OneDrive folders to use, e.g. `/Pictures/Camera Roll`, each including its subfolders. Empty by default. |
 | `oneDrive.alternateWithLocal` | When there are both local and OneDrive photos, show them in turn, 1:1: one from the local folders, then one from OneDrive, and so on, in the wallpaper and the screen saver. Each source keeps its own cycle (shuffled or in order), so the smaller one repeats sooner. `true` by default; `false` mixes all photos into one cycle, so the source with more photos shows up more often. |
 | `oneDrive.cacheSizeMB` | Most disk space downloaded OneDrive photos may use, `100` to `100000` (default `1024`). |
+| `onThisDay.enabled` | Show photos taken around today's date (in any year) more often, in the wallpaper and the screen saver. `true` by default. See [On this day](#on-this-day). |
+| `onThisDay.daysBefore`, `onThisDay.daysAfter` | The range around today's month and day that counts, `0`-`60` days each way (defaults `3` and `7`). |
+| `onThisDay.percent` | Share of the photos shown that come from the matches, `0`-`100` (default `80`). |
 
-The top-level settings (other than `folders`) apply to the wallpaper; the `screenSaver` section applies to the screen saver; `windowsTheme` applies to all of the apps. Each app saves only what it changed, plus the shared folder list, so none overwrites another.
+The top-level settings (other than `folders`) apply to the wallpaper; the `screenSaver` section applies to the screen saver; `onThisDay` applies to both; `windowsTheme` applies to all of the apps. Each app saves only what it changed, plus the shared folder list, so none overwrites another.
 
 Backslashes in JSON paths must be doubled (`\\`).
 

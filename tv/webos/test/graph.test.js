@@ -40,6 +40,8 @@ test("lists photos in subfolders across pages, with date and GPS, skipping other
   const a = result.photos[0];
   assert.deepStrictEqual([a.d, a.i, a.t, a.la, a.lo], ["d1", "p1", "2023-07-04T15:30:00Z", 47.6, -122.3]);
   assert.strictEqual(result.photos[1].t, "2024-01-01T00:00:00Z");
+  assert.strictEqual(a.c, undefined);              // a real date taken
+  assert.strictEqual(result.photos[1].c, 1);       // only when it was added, so not used for "on this day"
   assert.ok(fetch.calls.every((c) => c.options.headers.Authorization === "Bearer tok"));
 });
 

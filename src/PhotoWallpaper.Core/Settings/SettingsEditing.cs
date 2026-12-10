@@ -17,6 +17,7 @@ public static class SettingsEditing
         CopyChangedProperties(target.ScreenSaver, original.ScreenSaver, edited.ScreenSaver);
         CopyChangedProperties(target.WindowsTheme, original.WindowsTheme, edited.WindowsTheme);
         CopyChangedProperties(target.OneDrive, original.OneDrive, edited.OneDrive);
+        CopyChangedProperties(target.OnThisDay, original.OnThisDay, edited.OnThisDay);
     }
 
     /// <summary>True when the user has changed anything compared to what was loaded.</summary>
@@ -65,7 +66,8 @@ public static class SettingsEditing
             if (!property.CanRead || !property.CanWrite) continue;
             if (property.PropertyType == typeof(ScreenSaverSettings) ||
                 property.PropertyType == typeof(ThemeSettings) ||
-                property.PropertyType == typeof(OneDriveSettings))
+                property.PropertyType == typeof(OneDriveSettings) ||
+                property.PropertyType == typeof(OnThisDaySettings))
             {
                 continue;
             }

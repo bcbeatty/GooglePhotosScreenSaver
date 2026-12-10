@@ -292,6 +292,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
                     var warn = missing.Count > 0 || oneDrive.Problem != null;
                     Notify("Photo Wallpaper", text, warn ? ToolTipIcon.Warning : ToolTipIcon.Info);
                 }
+
+                // Last, read the dates of new local photos for "on this day" (only those not read before).
+                await UpdatePhotoDatesAsync();
             }
             while (_rescanQueued);
         }
@@ -333,6 +336,28 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     private bool IsAvailable(string photo) => _services.OneDrive.IsAvailable(photo);
+
+    /// <summary>
+    /// Reads the EXIF date of each local photo not read before (the first time, every photo, which can take a
+    /// while), saves the dates, and lets "on this day" find its photos again. OneDrive dates come with the list.
+    /// </summary>
+    private async Task UpdatePhotoDatesAsync()
+    {
+        var photos = _localPhotos;
+        var dates = _services.PhotoDates;
+        try
+        {
+            var read = await Task.Run(() => dates.Update(photos, _shutdown.Token), _shutdown.Token);
+            if (read > 0) await Task.Run(() => dates.Save(_services.Paths.PhotoDatesFile));
+        }
+        catch (OperationCanceledException)
+        {
+            dates.Save(_services.Paths.PhotoDatesFile);
+            throw;
+        }
+
+        _services.Planner.RefreshOnThisDay();
+    }
 
     /// <summary>
     /// Lists the OneDrive folders again and updates the rotation. If OneDrive can't be reached or the sign-in

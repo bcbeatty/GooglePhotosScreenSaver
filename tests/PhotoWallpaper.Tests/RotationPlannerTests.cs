@@ -1,5 +1,6 @@
 using PhotoWallpaper.Core.OneDrive;
 using PhotoWallpaper.Core.Rotation;
+using PhotoWallpaper.Core.Settings;
 
 namespace PhotoWallpaper.Tests;
 
@@ -153,5 +154,99 @@ public class RotationPlannerTests
             var batch = planner.NextBatch(3);
             Assert.Equal(3, batch.Distinct(StringComparer.OrdinalIgnoreCase).Count());
         }
+    }
+
+    // ---------------------------------------------------------------- on this day
+
+    private static readonly DateTime Today = new(2026, 12, 10);
+
+    /// <summary>Twenty photos, two of them taken around Dec 10 in earlier years.</summary>
+    private static (string[] Files, Dictionary<string, DateTime?> Dates) OnThisDayLibrary()
+    {
+        var files = Enumerable.Range(0, 20).Select(i => $"p{i:00}.jpg").ToArray();
+        var dates = files.ToDictionary(f => f, _ => (DateTime?)new DateTime(2020, 6, 1));
+        dates["p03.jpg"] = new DateTime(2018, 12, 8);
+        dates["p11.jpg"] = new DateTime(2022, 12, 15);
+        dates["p15.jpg"] = null;
+        return (files, dates);
+    }
+
+    [Fact]
+    public void On_this_day_photos_get_the_configured_share()
+    {
+        var (files, dates) = OnThisDayLibrary();
+        var settings = new OnThisDaySettings { Percent = 80 };
+        var planner = new RotationPlanner(new Random(7), () => Today);
+        planner.UseOnThisDay(p => dates[p], () => settings);
+        planner.SetFiles(files, shuffle: true);
+
+        Assert.Equal(2, planner.FeaturedCount);
+        var shown = Enumerable.Range(0, 5000).Select(_ => planner.Next()!).ToList();
+        var share = shown.Count(p => p is "p03.jpg" or "p11.jpg") / (double)shown.Count;
+        Assert.InRange(share, 0.77, 0.83);
+
+        // The other photos still all come up, once per cycle of their own.
+        Assert.Equal(files.Length - 2, shown.Where(p => p is not ("p03.jpg" or "p11.jpg")).Distinct().Count());
+    }
+
+    [Fact]
+    public void On_this_day_follows_the_settings_and_can_be_turned_off()
+    {
+        var (files, dates) = OnThisDayLibrary();
+        var settings = new OnThisDaySettings { Percent = 100 };
+        var planner = new RotationPlanner(new Random(1), () => Today);
+        planner.UseOnThisDay(p => dates[p], () => settings);
+        planner.SetFiles(files, shuffle: true);
+
+        Assert.All(Enumerable.Range(0, 50).Select(_ => planner.Next()), p => Assert.Contains(p, new[] { "p03.jpg", "p11.jpg" }));
+
+        settings.Enabled = false;
+        Assert.Equal(0, planner.FeaturedCount);
+        Assert.Equal(files.Length, Enumerable.Range(0, files.Length).Select(_ => planner.Next()).Distinct().Count());
+    }
+
+    [Fact]
+    public void On_this_day_moves_with_the_date_and_new_dates()
+    {
+        var (files, dates) = OnThisDayLibrary();
+        var today = Today;
+        var planner = new RotationPlanner(new Random(3), () => today);
+        planner.UseOnThisDay(p => dates[p], () => new OnThisDaySettings());
+        planner.SetFiles(files, shuffle: false);
+        Assert.Equal(2, planner.FeaturedCount);
+
+        today = new DateTime(2027, 6, 1);
+        Assert.Equal(17, planner.FeaturedCount);   // every June 1 photo; the two December ones and the undated one don't
+
+        today = Today;
+        Assert.Equal(2, planner.FeaturedCount);
+        dates["p15.jpg"] = new DateTime(2011, 12, 10);
+        Assert.Equal(2, planner.FeaturedCount);    // not until the dates are refreshed
+        planner.RefreshOnThisDay();
+        Assert.Equal(3, planner.FeaturedCount);
+    }
+
+    [Fact]
+    public void On_this_day_with_fewer_matches_than_monitors_still_fills_every_monitor()
+    {
+        var (files, dates) = OnThisDayLibrary();
+        for (var seed = 0; seed < 50; seed++)
+        {
+            var planner = new RotationPlanner(new Random(seed), () => Today);
+            planner.UseOnThisDay(p => dates[p], () => new OnThisDaySettings { Percent = 100 });
+            planner.SetFiles(files, shuffle: true);
+            var batch = planner.NextBatch(3);
+            Assert.Equal(3, batch.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+        }
+    }
+
+    [Fact]
+    public void Without_matches_the_rotation_is_unchanged()
+    {
+        var planner = new RotationPlanner(new Random(5), () => Today);
+        planner.UseOnThisDay(_ => new DateTime(2020, 6, 1), () => new OnThisDaySettings());
+        planner.SetFiles(Files, shuffle: false);
+        Assert.Equal(0, planner.FeaturedCount);
+        Assert.Equal(new[] { "a.jpg", "b.jpg", "c.jpg", "d.jpg", "a.jpg" }, Enumerable.Range(0, 5).Select(_ => planner.Next()).ToArray());
     }
 }
