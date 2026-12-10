@@ -33,6 +33,9 @@ internal sealed class TrayApplicationContext : ApplicationContext
     // Windows reports every background change, ours included; wait for it to settle before comparing.
     private readonly Timer _desktopChangedDebounce = new() { Interval = 1500 };
 
+    // A display scale change resizes the taskbar without always telling us; check the layout now and then.
+    private readonly Timer _layoutCheck = new() { Interval = 30_000 };
+
     /// <summary>
     /// The photo on each monitor, left to right. One entry when the same photo is on all monitors.
     /// A local file path, or a OneDrive photo key (see <see cref="OneDrivePhotoKey"/>).
@@ -61,7 +64,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private int _applyVersion;
 
     /// <summary>The monitor and taskbar layout the current captions were placed for.</summary>
-    private IReadOnlyList<Rectangle> _screenLayout = Array.Empty<Rectangle>();
+    private IReadOnlyList<MonitorArea> _screenLayout = Array.Empty<MonitorArea>();
 
     /// <summary>The settings that change how the current photos look; a change means redrawing them.</summary>
     private (Core.Settings.WallpaperStyle Style, bool ShowDate, bool ShowLocation) _appearance;
@@ -130,6 +133,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _desktopChangedDebounce.Stop();
             if (!CheckDesktopTakenOver()) RedrawIfScreenLayoutChanged();
         };
+        _layoutCheck.Tick += (_, _) =>
+        {
+            if (_pausedBecause == null) RedrawIfScreenLayoutChanged();
+        };
+        _layoutCheck.Start();
         _rescanTimer.Tick += async (_, _) => await RescanAsync(showResult: false);
 
         // The screen saver's settings dialog edits the same folder list; pick up its changes.
@@ -804,6 +812,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _rescanTimer.Stop();
         _settingsChangedDebounce.Stop();
         _desktopChangedDebounce.Stop();
+        _layoutCheck.Stop();
         _screenSaverStarter.Stop();
         if (_settingsWatcher != null) _settingsWatcher.EnableRaisingEvents = false;
         _settingsForm?.Close();
@@ -820,6 +829,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             _rescanTimer.Dispose();
             _settingsChangedDebounce.Dispose();
             _desktopChangedDebounce.Dispose();
+            _layoutCheck.Dispose();
             _themeWatcher.Dispose();
             _screenSaverStarter.Dispose();
             Microsoft.Win32.SystemEvents.DisplaySettingsChanged -= OnDisplaySettingsChanged;

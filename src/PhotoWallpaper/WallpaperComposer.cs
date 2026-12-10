@@ -91,40 +91,17 @@ internal sealed class WallpaperComposer
 
     /// <summary>
     /// The part of the monitor at <paramref name="bounds"/> that the taskbar (and any docked app bar)
-    /// leaves free, so the caption sits above the taskbar instead of under it. The app is per-monitor
-    /// DPI aware, so these are physical pixels like the monitor rectangles. Falls back to the whole monitor.
+    /// leaves free, so the caption sits above the taskbar instead of under it. Physical pixels, read
+    /// fresh from Windows, so a display scale change is picked up. Falls back to the whole monitor.
     /// </summary>
-    private static Rectangle WorkAreaOf(Rectangle bounds)
-    {
-        try
-        {
-            var screen = Screen.AllScreens.FirstOrDefault(s => s.Bounds == bounds) ?? Screen.FromRectangle(bounds);
-            var work = Rectangle.Intersect(screen.WorkingArea, bounds);
-            return work.Width > 0 && work.Height > 0 ? work : bounds;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Could not read the work area: {ex.Message}");
-            return bounds;
-        }
-    }
+    private static Rectangle WorkAreaOf(Rectangle bounds) => ScreenAreas.FreeAreaOf(bounds);
 
     /// <summary>
-    /// Each monitor's size and taskbar-free area right now. When this changes (the taskbar moved, was
-    /// resized or set to auto-hide, or a monitor changed) the captions need drawing again.
+    /// Each monitor's size, taskbar-free area and scale right now. When this changes (the taskbar moved,
+    /// was resized or set to auto-hide, the display scale changed, or a monitor changed) the captions
+    /// need drawing again.
     /// </summary>
-    public static IReadOnlyList<Rectangle> CurrentScreenLayout()
-    {
-        try
-        {
-            return Screen.AllScreens.SelectMany(s => new[] { s.Bounds, s.WorkingArea }).ToList();
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Could not read the screen layout: {ex.Message}");
-            return Array.Empty<Rectangle>();
-        }
-    }
+    public static IReadOnlyList<MonitorArea> CurrentScreenLayout() => ScreenAreas.Current();
 
     private static Rectangle RelativeTo(Rectangle origin, Rectangle r) => r with { X = r.X - origin.X, Y = r.Y - origin.Y };
 
