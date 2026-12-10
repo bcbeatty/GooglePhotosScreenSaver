@@ -16,7 +16,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
   - **Settings on the TV:** speed (5 seconds to 10 minutes), whole photo or fill, shuffle or in order, date and place on or off.
   - **Remote:** ← → for previous and next, OK to pause, ↑ for the file name, BACK for Settings.
   - It's an app you start from the Apps list, not the TV's own screen saver; webOS doesn't allow replacing that. While running, it asks the TV not to start its screen saver.
-  - Installed through the TV's Developer Mode app; see `tv/webos/README.md`.
+  - Installed through the TV's Developer Mode app; see `tv/webos/README.md`. It's built and installed with LG's current **webOS CLI** (`@webos-tools/cli`), which needs Node.js 20 or later. If you have LG's deprecated webOS TV CLI or webOS OSE CLI (`@webosose/ares-cli`), remove it first; the README says how.
 
 ### Internal
 

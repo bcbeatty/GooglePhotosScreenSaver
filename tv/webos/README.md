@@ -34,7 +34,11 @@ Developer mode lasts a limited time, which the Developer Mode app shows. Open th
 
 ### 3. Build and install from your PC
 
-You need [Node.js](https://nodejs.org) (version 18 or later). From this folder:
+You need [Node.js](https://nodejs.org) version 20 or later: LG's **webOS CLI** (`@webos-tools/cli`, installed by `npm install` below) requires it, even though LG's install page still recommends Node 14–16.
+
+**Remove LG's old command-line tools first** if you've used them before. LG has [deprecated](https://webostv.developer.lge.com/develop/tools/removal-of-old-webos-tv-sdk#preparation-for-installing-webos-cli) the *webOS TV CLI* that came with the old webOS TV SDK, and the *webOS OSE CLI* (`@webosose/ares-cli`). The new webOS CLI keeps the same `ares-*` command names, so an old copy left on your PATH can run instead of the new one. Run `ares -V`: if it prints `webOS TV CLI Version` or `webOS OSE CLI Version`, remove it, by deleting the SDK's `CLI` folder (e.g. `rmdir /S "C:\YOUR_PATH\webOS_TV_SDK\CLI"`) or with `npm uninstall -g @webosose/ares-cli`. The commands below run the new CLI from this folder through `npx` and `npm run`, so you don't need to install it globally.
+
+From this folder:
 
 ```bash
 npm install                 # LG's webOS command-line tools
