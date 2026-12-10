@@ -1,3 +1,4 @@
+using PhotoWallpaper.Core.Captions;
 using PhotoWallpaper.Core.Conversion;
 using PhotoWallpaper.Core.OneDrive;
 using PhotoWallpaper.Core.Rotation;
@@ -16,7 +17,12 @@ internal sealed class AppServices
         Store = new SettingsStore(Paths);
         Settings = Store.Load();
         OneDrive = new OneDriveService(Paths, () => Settings.OneDrive, new HttpClient { Timeout = TimeSpan.FromMinutes(2) });
+        PhotoDates = PhotoDateIndex.Load(Paths.PhotoDatesFile);
+        Planner.UseOnThisDay(OnThisDay.DateSource(PhotoDates, OneDrive), () => Settings.OnThisDay);
     }
+
+    /// <summary>When each local photo was taken, for "on this day"; filled in after each scan.</summary>
+    public PhotoDateIndex PhotoDates { get; }
 
     public AppPaths Paths { get; }
 

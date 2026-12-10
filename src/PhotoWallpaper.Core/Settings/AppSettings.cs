@@ -103,6 +103,15 @@ public sealed class AppSettings
         set => _windowsTheme = value ?? new ThemeSettings();
     }
 
+    private OnThisDaySettings _onThisDay = new();
+
+    /// <summary>Photos taken around today's date in past years come up more often, in the wallpaper and the screen saver.</summary>
+    public OnThisDaySettings OnThisDay
+    {
+        get => _onThisDay;
+        set => _onThisDay = value ?? new OnThisDaySettings();
+    }
+
     /// <summary>The configured interval, clamped to the supported range.</summary>
     [JsonIgnore]
     public TimeSpan Interval => ToInterval(IntervalValue, IntervalUnit);

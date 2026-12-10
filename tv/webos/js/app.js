@@ -41,6 +41,7 @@
       shuffle: saved.shuffle !== false,
       showDate: saved.showDate !== false,
       showPlace: saved.showPlace !== false,
+      onThisDay: T.OnThisDay.normalize(saved.onThisDay),
     };
   }
 
@@ -62,6 +63,18 @@
     photoByKey = {};
     list.forEach(function (p) { photoByKey[keyOf(p)] = p; });
     rotation.setItems(list.map(keyOf), settings.shuffle);
+    refreshOnThisDay(true);
+  }
+
+  var onThisDayFor = null;   // the day the "on this day" photos were last found for
+
+  /** Finds the photos taken around today's date again when the day changed (or always, with force). */
+  function refreshOnThisDay(force) {
+    var today = new Date();
+    var day = today.toDateString();
+    if (!force && day === onThisDayFor) return;
+    onThisDayFor = day;
+    rotation.setFeatured(T.OnThisDay.find(photos, keyOf, today, settings.onThisDay), settings.onThisDay.percent);
   }
 
   function sameFolders(a, b) {
@@ -229,6 +242,24 @@
     rows.push(toggleRow("Show the date taken", settings.showDate ? "On" : "Off", function () { settings.showDate = !settings.showDate; }));
     rows.push(toggleRow("Show the place", settings.showPlace ? "On" : "Off", function () { settings.showPlace = !settings.showPlace; }));
 
+    // Photos taken around today's date, in any year, shown more often.
+    var otd = settings.onThisDay;
+    rows.push({ section: true, label: "On this day" });
+    rows.push(toggleRow("Photos taken around today",
+      otd.enabled ? "On (" + T.OnThisDay.describe(new Date(), otd) + ")" : "Off",
+      function () { otd.enabled = !otd.enabled; }));
+    if (otd.enabled) {
+      rows.push(stepRow("From", otd.before + (otd.before === 1 ? " day" : " days") + " before today", function (step) {
+        otd.before = Math.min(Math.max(otd.before + step, 0), T.OnThisDay.MAX_DAYS);
+      }));
+      rows.push(stepRow("To", otd.after + (otd.after === 1 ? " day" : " days") + " after today", function (step) {
+        otd.after = Math.min(Math.max(otd.after + step, 0), T.OnThisDay.MAX_DAYS);
+      }));
+      rows.push(stepRow("Show them", otd.percent + "% of the time", function (step) {
+        otd.percent = Math.min(Math.max(otd.percent + step * 10, 0), 100);
+      }));
+    }
+
     rows.push({ section: true, label: "" });
     rows.push({ label: "Update the photo list", value: photos.length ? photos.length + " photos" : "", enter: updateList });
     rows.push({ label: "Start the slideshow", primary: true, enter: function () { startSlideshow(); } });
@@ -244,11 +275,17 @@
       var act = function () { flip(); changed(); };
       return { label: label, value: "‹ " + value + " ›", enter: act, change: act };
     }
+
+    /** A value changed with Left/Right (step -1 or +1). */
+    function stepRow(label, value, apply) {
+      return { label: label, value: "‹ " + value + " ›", change: function (step) { apply(step); changed(); } };
+    }
   }
 
   function changed() {
     saveSettings();
     rotation.setItems(photos.map(keyOf), settings.shuffle);
+    refreshOnThisDay(true);
     renderSettings();
   }
 
@@ -457,6 +494,7 @@
   }
 
   function next() {
+    refreshOnThisDay(false);
     show_(rotation.next());
   }
 

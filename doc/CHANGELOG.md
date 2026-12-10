@@ -4,6 +4,20 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-10
+
+### Added
+
+- **On this day.** Photos taken around today's date, in any year (this one included), now make up most of what the wallpaper, the screen saver and the TV app show. By default a photo matches when its month and day fall from 3 days before today's date to 7 days after (on December 10: December 7 to 17), and 80% of the photos shown are picked from the matches; the other 20% come from the rest of your photos. With no matches, nothing changes. The range follows the date by itself, across New Year too.
+  - Set it on the new **On this day** page of the settings window (`PhotoWallpaperSettings.exe onthisday`), or in a new `onThisDay` section of `settings.json`: `enabled` (default `true`), `daysBefore` (default `3`), `daysAfter` (default `7`), each `0`-`60`, and `percent` (default `80`). It's on for existing settings files too; turn it off there or with `"enabled": false`.
+  - It uses the date the camera recorded: the EXIF date for photos on your PC and the date OneDrive reports for OneDrive photos. Photos without one never match.
+  - The wallpaper app reads each local photo's date once after a scan and keeps the dates in `%LocalAppData%\PhotoWallpaper\photo-dates.json`, so the first scan after updating takes longer for a large library; photos join in as their dates are read. The screen saver uses the same file. Online-only files in a OneDrive-synced folder are skipped rather than downloaded, so they match only once they're on this PC; adding the folder on the OneDrive page includes them without downloads.
+  - TV app 0.2.0: the same feature, under **On this day** in its Settings (From, To, Show them).
+
+### Internal
+
+- `RotationPlanner` (and the TV app's `Rotation`) can keep a featured set of photos in a cycle of its own and take a set share of the picks from it. Tests cover the date window (New Year, Feb 29), the share, date changes, multi-monitor batches with few matches, the date cache, and settings merging.
+
 ## [0.5.0] - 2026-12-09
 
 ### Added
@@ -126,7 +140,8 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.0...v0.3.1

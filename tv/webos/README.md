@@ -42,7 +42,7 @@ From this folder:
 
 ```bash
 npm install                 # LG's webOS command-line tools
-npm run package             # -> dist/io.github.bcbeatty.photoslideshow_0.1.0_all.ipk
+npm run package             # -> dist/io.github.bcbeatty.photoslideshow_0.2.0_all.ipk
 
 # Tell the tools about your TV (once). Answer: name "tv", the TV's IP address, port 9922, user "prisoner".
 npx ares-setup-device
@@ -77,6 +77,7 @@ Next time it starts the slideshow straight away.
 - **Photo size:** *Whole photo* (black bars where needed) or *Fill the screen* (crops the edges).
 - **Order:** *Shuffle* (each photo once per round) or *In order*.
 - **Show the date taken** and **Show the place:** each can be turned off.
+- **On this day:** photos taken around today's date, in any year, come up most of the time. By default photos from 3 days before to 7 days after today's month and day are 80% of what's shown. **From**, **To** and **Show them** change the range and the share; turn it off to show all photos evenly. Photos OneDrive has no date taken for never count, since their date is only when they were added.
 - **Update the photo list:** lists the folders again. The app also does this by itself every 6 hours while it runs, and remembers the list between runs.
 
 ## Good to know

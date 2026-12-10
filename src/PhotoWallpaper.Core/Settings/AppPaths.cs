@@ -26,6 +26,9 @@ public sealed class AppPaths
     /// <summary>The last list of OneDrive photos, so the apps can start without listing OneDrive again.</summary>
     public string OneDriveIndexFile => Path.Combine(OneDriveDirectory, "index.json");
 
+    /// <summary>The date each local photo was taken, read once from its EXIF data (for "on this day").</summary>
+    public string PhotoDatesFile => Path.Combine(CacheDirectory, "photo-dates.json");
+
     /// <summary>Where the wallpaper app writes the images it hands to Windows.</summary>
     public string WallpaperImageDirectory => Path.Combine(CacheDirectory, "wallpaper");
 
