@@ -4,6 +4,25 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+### Added
+
+- **Photo Slideshow for webOS TVs** (`tv/webos`): a TV app for LG TVs and TVs "powered by webOS Hub" (for example Sansui) that shows a full-screen slideshow of OneDrive photos.
+  - **Sign in on your phone:** the TV shows a code to enter at microsoft.com/devicelogin. Access is read-only.
+  - **OneDrive folders** are chosen with a folder browser, using the remote; subfolders are included.
+  - **Only what's shown is downloaded:** each photo is fetched just before it's shown, sized for the screen by OneDrive (which also converts HEIC), plus the next one so it can fade in without a wait.
+  - **Same captions as the Windows apps:** the date taken (bottom left) and the place (bottom right), with the place looked up offline on the TV.
+  - **Settings on the TV:** speed (5 seconds to 10 minutes), whole photo or fill, shuffle or in order, date and place on or off.
+  - **Remote:** ← → for previous and next, OK to pause, ↑ for the file name, BACK for Settings.
+  - It's an app you start from the Apps list, not the TV's own screen saver; webOS doesn't allow replacing that. While running, it asks the TV not to start its screen saver.
+  - Installed through the TV's Developer Mode app; see `tv/webos/README.md`. It's built and installed with LG's current **webOS CLI** (`@webos-tools/cli`), which needs Node.js 20 or later. If you have LG's deprecated webOS TV CLI or webOS OSE CLI (`@webosose/ares-cli`), remove it first; the README says how.
+
+### Internal
+
+- New `tv-webos` workflow: runs the TV app's tests (`npm test`) and packages the `.ipk` with LG's command-line tools when `tv/webos` or the shared place list changes.
+- `AGENTS.md` describes the TV app's rules (plain JavaScript, logic in `js/lib`, shared place list, download only what's shown).
+
 ## [0.4.0] - 2026-12-09
 
 ### Added
@@ -107,7 +126,8 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.1...v0.4.0
 [0.3.1]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.2.0...v0.3.0

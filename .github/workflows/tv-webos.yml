@@ -1,0 +1,37 @@
+name: tv-webos
+
+# Tests and packages the webOS TV app (tv/webos) when it, or the shared place list it bundles, changes.
+on:
+  push:
+    paths:
+      - "tv/webos/**"
+      - "src/PhotoWallpaper.Core/Geo/places.tsv.gz"
+      - ".github/workflows/tv-webos.yml"
+  pull_request:
+    paths:
+      - "tv/webos/**"
+      - "src/PhotoWallpaper.Core/Geo/places.tsv.gz"
+      - ".github/workflows/tv-webos.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  webos:
+    name: webOS TV app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: tv/webos
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - run: npm ci
+      - run: npm test
+      - run: npm run package
+      - uses: actions/upload-artifact@v4
+        with:
+          name: photo-slideshow-webos-ipk
+          path: tv/webos/dist/*.ipk

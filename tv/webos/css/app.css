@@ -1,0 +1,158 @@
+/* Sized for a TV seen from the sofa (1920x1080), with a 5% safe area that TVs may crop. */
+:root {
+  --bg: #0c0d10;
+  --panel: #16181d;
+  --text: #f2f3f5;
+  --muted: #a9adb6;
+  --accent: #4ea1ff;
+  --focus: #263247;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #000;
+  color: var(--text);
+  font-family: "LG Smart UI", "Segoe UI", Roboto, Arial, sans-serif;
+  font-size: 30px;
+}
+
+.screen { display: none; position: absolute; inset: 0; }
+.screen.active { display: block; }
+
+/* ---------- Slideshow ---------- */
+
+#slideshow { background: #000; cursor: none; }
+
+.layer {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity 1.2s ease-in-out;
+}
+.layer.shown { opacity: 1; }
+#slideshow.fill .layer { object-fit: cover; }
+
+.caption {
+  position: absolute;
+  bottom: 5%;
+  max-width: 44%;
+  font-size: 40px;
+  line-height: 1.2;
+  color: #fff;
+  /* A dark outline so the text reads on bright and dark photos alike. */
+  text-shadow: 0 0 3px #000, 0 0 6px #000, 2px 2px 4px rgba(0, 0, 0, 0.85);
+  transition: opacity 0.6s;
+}
+.caption.left { left: 5%; }
+.caption.right { right: 5%; text-align: right; }
+.caption:empty { opacity: 0; }
+
+.badge {
+  position: absolute;
+  top: 5%;
+  left: 5%;
+  padding: 10px 22px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.6);
+  font-size: 28px;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.badge.visible { opacity: 1; }
+
+/* ---------- Menus ---------- */
+
+.panel {
+  background: var(--bg);
+  padding: 5% 8%;
+}
+
+h1 { margin: 0 0 16px; font-size: 54px; font-weight: 600; }
+.hint { color: var(--muted); min-height: 1.2em; margin: 0 0 24px; }
+.keys { position: absolute; bottom: 4%; left: 8%; color: var(--muted); font-size: 24px; margin: 0; }
+
+/* The list area between the heading and the key hints; app.js draws only the rows that fit. */
+.menu {
+  position: absolute;
+  top: 250px;
+  bottom: 96px;
+  left: 8%;
+  right: 8%;
+  overflow: hidden;
+}
+#browser .menu { top: 240px; }
+
+/* Arrows when there are more rows above or below. */
+.menu.more-above::before, .menu.more-below::after {
+  position: absolute;
+  right: 28px;
+  color: var(--muted);
+  font-size: 22px;
+}
+.menu.more-above::before { content: "\25B2"; top: 0; }
+.menu.more-below::after { content: "\25BC"; bottom: 0; }
+
+.row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 32px;
+  height: 60px;            /* app.js ROW_PITCH = height + vertical margins */
+  padding: 0 28px;
+  margin: 2px 0;
+  border-radius: 12px;
+  border-left: 6px solid transparent;
+}
+.row .value { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 55%; }
+.row.focused { background: var(--focus); border-left-color: var(--accent); }
+.row.focused .value { color: var(--text); }
+.row.primary .label { color: var(--accent); font-weight: 600; }
+.row.section { align-items: flex-end; padding-bottom: 6px; color: var(--muted); font-size: 24px; text-transform: uppercase; letter-spacing: 0.08em; }
+
+/* ---------- Sign-in ---------- */
+
+#signin { text-align: center; padding-top: 10%; }
+.step { color: var(--muted); margin: 20px 0 8px; }
+.big { font-size: 56px; margin: 0; color: var(--accent); }
+.code { font-size: 110px; letter-spacing: 0.12em; font-family: "Consolas", "Menlo", monospace; margin: 8px 0 40px; }
+#signin .keys { left: 0; right: 0; }
+
+/* ---------- Client ID ---------- */
+
+#clientIdInput {
+  width: 100%;
+  font-size: 40px;
+  padding: 18px 24px;
+  border-radius: 12px;
+  border: 3px solid var(--accent);
+  background: var(--panel);
+  color: var(--text);
+  font-family: "Consolas", "Menlo", monospace;
+}
+
+/* ---------- Toast ---------- */
+
+/* Top right: clear of the menus, the captions (bottom) and the slideshow's badge (top left). */
+.toast {
+  position: absolute;
+  top: 5%;
+  right: 5%;
+  max-width: 40%;
+  padding: 18px 32px;
+  border-radius: 16px;
+  background: rgba(22, 24, 29, 0.94);
+  font-size: 30px;
+  text-align: center;
+  opacity: 0;
+  transition: opacity 0.3s;
+  pointer-events: none;
+}
+.toast.visible { opacity: 1; }

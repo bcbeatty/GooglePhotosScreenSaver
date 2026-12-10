@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Photo Slideshow</title>
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <!-- Slideshow: two layers so one photo can fade into the next. -->
+  <section id="slideshow" class="screen" aria-label="Slideshow">
+    <img class="layer" id="layerA" alt="">
+    <img class="layer" id="layerB" alt="">
+    <div class="caption left" id="captionDate"></div>
+    <div class="caption right" id="captionPlace"></div>
+    <div class="badge" id="badge"></div>
+  </section>
+
+  <section id="settings" class="screen panel" aria-label="Settings">
+    <h1>Photo Slideshow</h1>
+    <p class="hint" id="settingsMessage"></p>
+    <div class="menu" id="settingsMenu" role="menu"></div>
+    <p class="keys">&#8593;&#8595; choose &nbsp;&middot;&nbsp; &#8592;&#8594; change &nbsp;&middot;&nbsp; OK select &nbsp;&middot;&nbsp; BACK exit</p>
+  </section>
+
+  <section id="signin" class="screen panel" aria-label="Sign in">
+    <h1>Sign in to OneDrive</h1>
+    <p class="step">On your phone or computer, go to</p>
+    <p class="big" id="signinUrl">microsoft.com/devicelogin</p>
+    <p class="step">and enter this code:</p>
+    <p class="code" id="signinCode">&nbsp;</p>
+    <p class="hint" id="signinStatus">Getting a code&hellip;</p>
+    <p class="keys">BACK cancel</p>
+  </section>
+
+  <section id="browser" class="screen panel" aria-label="Choose a OneDrive folder">
+    <h1>Choose a OneDrive folder</h1>
+    <p class="hint" id="browserPath">/</p>
+    <div class="menu" id="browserMenu" role="menu"></div>
+    <p class="keys">&#8593;&#8595; choose &nbsp;&middot;&nbsp; OK open or use &nbsp;&middot;&nbsp; BACK up</p>
+  </section>
+
+  <section id="clientIdEditor" class="screen panel" aria-label="Client ID">
+    <h1>OneDrive client ID</h1>
+    <p class="hint">The "Application (client) ID" of your app registration. See the README for how to get one.</p>
+    <input id="clientIdInput" type="text" autocomplete="off" spellcheck="false" placeholder="00000000-0000-0000-0000-000000000000">
+    <p class="keys">OK save &nbsp;&middot;&nbsp; BACK cancel</p>
+  </section>
+
+  <div id="toast" class="toast" role="status"></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/lib/module.js"></script>
+  <script src="js/lib/storage.js"></script>
+  <script src="js/lib/rotation.js"></script>
+  <script src="js/lib/auth.js"></script>
+  <script src="js/lib/graph.js"></script>
+  <script src="js/lib/geocoder.js"></script>
+  <script src="js/lib/captions.js"></script>
+  <script src="js/lib/tvpower.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

@@ -7,6 +7,8 @@ Two Windows apps, written in C#, that show photos from the same list of local fo
 
 Both are **multi-monitor aware: each monitor shows a different photo.** Both can show **when and where each photo was taken**: the date at the bottom left and the place at the bottom right. One settings window (**Photo Wallpaper Settings**) edits the configuration for both.
 
+There's also a **TV app**: [Photo Slideshow for webOS TVs](tv/webos/README.md) (LG, and TVs "powered by webOS Hub" such as Sansui). It shows a slideshow of your OneDrive photos with the same date and place captions, and downloads each photo only as it's shown.
+
 ## Date and place on photos
 
 Both the wallpaper and the screen saver can write two lines on each photo:
