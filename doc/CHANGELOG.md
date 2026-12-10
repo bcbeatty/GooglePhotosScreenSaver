@@ -4,6 +4,16 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-10
+
+### Fixed
+
+- **The date and place no longer hide under the taskbar after a display scale change.** At a larger scale such as 150% the taskbar gets taller, but the wallpaper app kept placing the caption for the old, shorter taskbar, so the text ended up underneath it. The app now asks Windows for each monitor's work area and the taskbar's position in physical pixels every time it draws, keeps the caption clear of the taskbar even when Windows reports a stale work area or the taskbar auto-hides, and checks every 30 seconds whether the scale or the taskbar changed so it can redraw the current photos.
+
+### Internal
+
+- New `CaptionArea` (Core) works out the caption's free area from the monitor, the work area and the taskbar, with tests; `ScreenAreas` (Windows) reads those rectangles from Win32 instead of WinForms' cached `Screen` values.
+
 ## [0.6.1] - 2026-12-10
 
 ### Internal
@@ -146,7 +156,8 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.2...HEAD
+[0.6.2]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...v0.5.0
