@@ -13,6 +13,9 @@ permissions:
 jobs:
   changelog-and-version:
     name: Changelog and version
+    # Only for open pull requests. Editing a merged one's description also fires "edited", and by then the base
+    # branch already has its version and changelog, so the check would fail for nothing.
+    if: github.event.pull_request.state == 'open'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
