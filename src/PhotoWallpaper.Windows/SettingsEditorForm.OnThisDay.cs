@@ -28,7 +28,9 @@ public sealed partial class SettingsEditorForm
         AddRow(grid, "", Note(
             "The date is the one the camera recorded: the EXIF date for photos on your PC, and the date OneDrive " +
             "reports for OneDrive photos. Photos without one never match. The wallpaper app reads each photo's date " +
-            "once, after a scan, so the first time it can take a few minutes before every photo is included."));
+            "once, after a scan, so the first time it can take a few minutes before every photo is included. " +
+            "Online-only files in a OneDrive-synced folder aren't read (that would download them); add that folder " +
+            "on the OneDrive page to include them."));
         page.Controls.Add(grid);
         return page;
     }

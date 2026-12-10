@@ -7,7 +7,8 @@ namespace PhotoWallpaper.Core.Captions;
 /// The date each local photo was taken, read from its EXIF data once and saved, so "on this day" can find
 /// matching photos without opening every file again. An entry is read again when the file's size or
 /// last-modified time changes. Photos without an EXIF date are remembered as having none: a file date
-/// says when the file was copied or converted, not when the photo was taken.
+/// says when the file was copied or converted, not when the photo was taken. Online-only files (OneDrive Files
+/// On-Demand) are skipped until they're on this PC, because reading one would download it.
 /// Safe to use from several threads.
 /// </summary>
 public sealed class PhotoDateIndex
@@ -58,7 +59,11 @@ public sealed class PhotoDateIndex
             foreach (var path in wanted)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (!TryStat(path, out var size, out var modified)) continue;
+                if (!TryStat(path, out var size, out var modified, out var attributes)) continue;
+
+                // Opening an online-only file (OneDrive Files On-Demand and the like) downloads it. Leave it unread,
+                // with no entry, so it's read once it's on this PC.
+                if (IsOnlineOnly(attributes)) continue;
 
                 Entry? existing;
                 lock (_gate) _entries.TryGetValue(path, out existing);
@@ -114,7 +119,17 @@ public sealed class PhotoDateIndex
         return metadata.DateIsFromFile ? null : metadata.DateTaken;
     }
 
-    private static bool TryStat(string path, out long size, out DateTime modified)
+    /// <summary>FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS: reading the file's contents downloads it first.</summary>
+    private const FileAttributes RecallOnDataAccess = (FileAttributes)0x0040_0000;
+
+    /// <summary>FILE_ATTRIBUTE_RECALL_ON_OPEN: opening the file at all fetches it first.</summary>
+    private const FileAttributes RecallOnOpen = (FileAttributes)0x0004_0000;
+
+    /// <summary>True for a cloud placeholder whose contents aren't on this PC, so reading it would download it.</summary>
+    public static bool IsOnlineOnly(FileAttributes attributes) =>
+        (attributes & (FileAttributes.Offline | RecallOnDataAccess | RecallOnOpen)) != 0;
+
+    private static bool TryStat(string path, out long size, out DateTime modified, out FileAttributes attributes)
     {
         try
         {
@@ -123,6 +138,7 @@ public sealed class PhotoDateIndex
             {
                 size = info.Length;
                 modified = info.LastWriteTimeUtc;
+                attributes = info.Attributes;
                 return true;
             }
         }
@@ -132,6 +148,7 @@ public sealed class PhotoDateIndex
 
         size = 0;
         modified = default;
+        attributes = default;
         return false;
     }
 

@@ -120,6 +120,29 @@ public class OnThisDayTests
     }
 
     [Fact]
+    public void Date_index_never_opens_online_only_files()
+    {
+        using var dir = new TempDir();
+        var local = dir.Touch("local.jpg");
+        var cloud = dir.Touch("cloud.jpg");
+        File.SetAttributes(cloud, File.GetAttributes(cloud) | FileAttributes.Offline);
+        var reads = new List<string>();
+
+        var index = new PhotoDateIndex();
+        index.Update(new[] { local, cloud }, readDate: p => { reads.Add(Path.GetFileName(p)); return null; });
+
+        Assert.Equal(new[] { "local.jpg" }, reads);
+        Assert.Equal(1, index.Count);   // no entry, so it's read once it's on this PC
+
+        File.SetAttributes(cloud, FileAttributes.Normal);
+        index.Update(new[] { local, cloud }, readDate: p => { reads.Add(Path.GetFileName(p)); return null; });
+        Assert.Equal(new[] { "local.jpg", "cloud.jpg" }, reads);
+
+        Assert.True(PhotoDateIndex.IsOnlineOnly((FileAttributes)0x0040_0020));   // recall on data access + archive
+        Assert.False(PhotoDateIndex.IsOnlineOnly(FileAttributes.Archive | FileAttributes.ReadOnly));
+    }
+
+    [Fact]
     public void Date_index_survives_a_save_and_forgets_deleted_photos()
     {
         using var dir = new TempDir();
