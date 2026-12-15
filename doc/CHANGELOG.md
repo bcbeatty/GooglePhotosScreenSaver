@@ -13,6 +13,7 @@ All notable changes to this project are recorded here. The format follows [Keep 
 ### Internal
 
 - New `CaptionArea` (Core) works out the caption's free area from the monitor, the work area and the taskbar, with tests; `ScreenAreas` (Windows) reads those rectangles from Win32 instead of WinForms' cached `Screen` values.
+- Added a built copy of the TV app packaged for Tizen (Samsung TVs) under `tv/tizen/build/app`, and the VS Code workspace setting for the Tizen extension.
 
 ## [0.6.1] - 2026-12-10
 
