@@ -1,8 +1,8 @@
 /*
  * Chooses the next photo. In shuffle mode every photo is shown once per cycle in random order, and a new cycle
  * never starts with the photo that ended the previous one. With featured photos ("on this day"), those have a cycle
- * of their own and that share of the picks comes from it; the other picks come from the remaining photos.
- * (Same rules as the Windows apps' RotationPlanner.)
+ * of their own and that share of the picks comes from it until each has been shown once that day; the other picks,
+ * and every pick after that, come from the remaining photos. (Same rules as the Windows apps' RotationPlanner.)
  */
 (function (root) {
   "use strict";
@@ -47,8 +47,15 @@
     this.queue = order;
   };
 
-  function Rotation(random) {
+  /**
+   * @param random  returns a number in [0, 1); defaults to Math.random
+   * @param today   returns the current Date, for tests; the featured photos are shown once per day of it
+   */
+  function Rotation(random, today) {
     this._random = random || Math.random;
+    this._today = today || function () { return new Date(); };
+    this._shownDay = null;
+    this._shown = Object.create(null);   // featured photos already shown today
     this._files = [];
     this._shuffle = true;
     this._featured = [];
@@ -108,9 +115,29 @@
     this._pick = null;
   };
 
+  /**
+   * True when a featured photo not shown yet today is up next, moving the featured cycle past any already shown.
+   * Two passes over the cycle are enough to reach every photo whatever point the cycle is at.
+   */
+  Rotation.prototype._featuredLeft = function () {
+    var day = this._today().toDateString();
+    if (day !== this._shownDay) {
+      this._shownDay = day;
+      this._shown = Object.create(null);
+    }
+
+    var special = this._special;
+    for (var attempt = 0; attempt < special.items.length * 2; attempt++) {
+      if (this._shown[special.peek(this._shuffle, this._random, this.current)] !== true) return true;
+      special.next(this._shuffle, this._random, this.current);
+    }
+    return false;
+  };
+
   Rotation.prototype._choose = function () {
     if (!this._pick) {
-      this._pick = this._special && this._random() * 100 < this._percent ? this._special : this._main;
+      var featured = this._special && this._random() * 100 < this._percent && this._featuredLeft();
+      this._pick = featured ? this._special : this._main;
     }
     return this._pick;
   };
@@ -126,6 +153,7 @@
     var cycle = this._choose();
     this._pick = null;
     this.current = cycle.next(this._shuffle, this._random, this.current);
+    if (cycle === this._special) this._shown[this.current] = true;
     return this.current;
   };
 

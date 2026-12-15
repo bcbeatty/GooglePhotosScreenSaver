@@ -19,6 +19,7 @@ internal sealed class AppServices
         OneDrive = new OneDriveService(Paths, () => Settings.OneDrive, new HttpClient { Timeout = TimeSpan.FromMinutes(2) });
         PhotoDates = PhotoDateIndex.Load(Paths.PhotoDatesFile);
         Planner.UseOnThisDay(OnThisDay.DateSource(PhotoDates, OneDrive), () => Settings.OnThisDay);
+        Planner.SkipDuplicates(DuplicatePhotos.IdentitySource(PhotoDates, OneDrive));
     }
 
     /// <summary>When each local photo was taken, for "on this day"; filled in after each scan.</summary>

@@ -78,10 +78,12 @@ internal sealed class SlideshowContext : ApplicationContext
             // findHeicWithoutJpg: HEIC photos with no JPG are shown directly (decoded in memory).
             result = await Task.Run(() => PhotoScanner.Scan(_settings.Folders, findHeicWithoutJpg: true, _shutdown.Token));
 
-            // "On this day" starts with the photo dates already read (mostly by the wallpaper app).
+            // "On this day" and spotting copies of a photo start with the photo dates already read (mostly by the
+            // wallpaper app).
+            _photoDates = await Task.Run(() => PhotoDateIndex.Load(_paths.PhotoDatesFile));
+            _planner.SkipDuplicates(DuplicatePhotos.IdentitySource(_photoDates, _oneDrive));
             if (_settings.OnThisDay.IsActive)
             {
-                _photoDates = await Task.Run(() => PhotoDateIndex.Load(_paths.PhotoDatesFile));
                 _planner.UseOnThisDay(OnThisDay.DateSource(_photoDates, _oneDrive), () => _settings.OnThisDay);
             }
         }
@@ -135,7 +137,7 @@ internal sealed class SlideshowContext : ApplicationContext
         {
             var read = await Task.Run(() => _photoDates.Update(photos, _shutdown.Token));
             if (read == 0 || _exiting) return;
-            _planner.RefreshOnThisDay();
+            _planner.RefreshPhotoDates();
             await Task.Run(() => _photoDates.Save(_paths.PhotoDatesFile));
         }
         catch (OperationCanceledException)

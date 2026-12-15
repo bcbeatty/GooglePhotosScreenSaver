@@ -58,13 +58,14 @@ The app has no client secret and needs no other API permissions. Microsoft shows
 - Uses a configured list of folders. Every photo in each folder **and all of its subfolders** is included.
 - Configurable change interval: seconds, minutes, hours or days (10 seconds to 7 days).
 - Shuffle mode (each photo once per cycle, never the same photo twice in a row) or in-order mode.
+- **No copies:** the same photo kept in two places (two folders, this PC and OneDrive, or `IMG_0001 (1).jpg` next to `IMG_0001.jpg`) is shown once (see [Copies of a photo](#copies-of-a-photo)).
 - Picture position: Fill, Fit, Stretch, Tile, Center or Span.
 - A different photo on each monitor. With **Span**, one photo stretches across all monitors instead.
 - Rescans the folders every N minutes, so photos you add or delete are picked up automatically.
 - Tray menu: **Next wallpaper**, **Pause/Resume**, **Rescan folders**, **Show current photo(s) in folder** (one entry per monitor), **Settings**, **Exit**.
 - Optional **Start with Windows**.
 - Optional **HEIC to JPG conversion** for iPhone photos (see below).
-- **On this day** (see below): photos taken around today's date, in any year, come up most of the time.
+- **On this day** (see below): photos taken around today's date, in any year, are shown first, each once a day.
 
 Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`, `.tif`, `.tiff`. Hidden and system files and folders are skipped, as are folders you don't have permission to read.
 
@@ -82,13 +83,19 @@ Supported image types: `.jpg`, `.jpeg`, `.jfif`, `.jpe`, `.png`, `.bmp`, `.dib`,
 
 ## On this day
 
-Photos taken around today's date in earlier years (and this one) come up most of the time, in the wallpaper, the screen saver and the TV app. By default a photo matches when its month and day fall from **3 days before** today's date to **7 days after**: on December 10, photos from December 7 to December 17 of any year. **80%** of the photos shown are picked from the matches and the rest from all the other photos, so the rotation still moves through your whole library. With no matches, nothing changes.
+Photos taken around today's date in earlier years (and this one) are shown first, in the wallpaper, the screen saver and the TV app, and each of them **once a day**. By default a photo matches when its month and day fall from **3 days before** today's date to **7 days after**: on December 10, photos from December 7 to December 17 of any year. **80%** of the photos shown are picked from the matches and the rest from all the other photos until every match has been shown once that day; after that, all the photos shown come from the rest of your library, and the matches come back the next day. With no matches, nothing changes. Restarting the app or the screen saver starts the day's matches over.
 
 - The date is the one the camera recorded: the EXIF date for photos on your PC, and the date OneDrive reports for OneDrive photos. Photos without one (scans, screenshots, some downloads) never match; the file's own date isn't used, because it usually says when the file was copied.
 - The wallpaper app reads each local photo's date once, after a scan, and keeps the dates in `%LocalAppData%\PhotoWallpaper\photo-dates.json`. The first time, that can take a few minutes for a large library, and photos join in as their dates are read. After that only new or changed photos are read. The screen saver uses the same file and reads any photos it doesn't list in the background.
 - **Online-only files are skipped.** In a folder synced by OneDrive (or another cloud service) with Files On-Demand, a photo that's only in the cloud would be downloaded just to read its date, so it isn't read and can't match until it's on this PC (for example after it has been shown, or with **Always keep on this device**). To include those photos, add the folder on the **OneDrive** page instead: OneDrive reports their dates without downloading anything.
 - The window moves with the date by itself, including across New Year. A photo from February 29 counts as February 28 in other years.
 - Turn it off, or change the range and the share, on the **On this day** page of the settings window (`onThisDay` in `settings.json`), or under **On this day** in the TV app's Settings.
+
+## Copies of a photo
+
+A photo kept in more than one place is shown only once: in two of your folders, on this PC and in OneDrive, or as `IMG_0001 (1).jpg` or `IMG_0001 - Copy.jpg` next to `IMG_0001.jpg`. Two photos count as the same when their names match (ignoring the extension and a copy marker such as ` (1)` or ` - Copy`) and either their dates taken are equal to the second, or a date is missing and they're the same format and size. A name alone is never enough, because cameras reuse numbers after `IMG_9999`. A JPG converted from a HEIC keeps its date taken, so it matches its HEIC original.
+
+The copy that's shown is one on this PC before one in OneDrive (nothing to download), then a JPG or other format before a HEIC. For local photos this uses the size and date read for **On this day**, so copies are found as those dates are read. The TV app does the same for copies in different OneDrive folders.
 
 ## Settings window
 
@@ -232,7 +239,7 @@ Settings are stored in `%AppData%\PhotoWallpaper\settings.json`. You can edit th
 | `oneDrive.cacheSizeMB` | Most disk space downloaded OneDrive photos may use, `100` to `100000` (default `1024`). |
 | `onThisDay.enabled` | Show photos taken around today's date (in any year) more often, in the wallpaper and the screen saver. `true` by default. See [On this day](#on-this-day). |
 | `onThisDay.daysBefore`, `onThisDay.daysAfter` | The range around today's month and day that counts, `0`-`60` days each way (defaults `3` and `7`). |
-| `onThisDay.percent` | Share of the photos shown that come from the matches, `0`-`100` (default `80`). |
+| `onThisDay.percent` | Share of the photos shown that come from the matches, `0`-`100` (default `80`), until each match has been shown once that day. |
 
 The top-level settings (other than `folders`) apply to the wallpaper; the `screenSaver` section applies to the screen saver; `onThisDay` applies to both; `windowsTheme` applies to all of the apps. Each app saves only what it changed, plus the shared folder list, so none overwrites another.
 
