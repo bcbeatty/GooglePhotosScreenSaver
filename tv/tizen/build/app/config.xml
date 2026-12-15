@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Photo Slideshow for Samsung TVs (Tizen). Keep "version" the same as package.json. -->
+<widget xmlns="http://www.w3.org/ns/widgets" xmlns:tizen="http://tizen.org/ns/widgets"
+        id="https://github.com/bcbeatty/GooglePhotosScreenSaver/tv/tizen" version="0.1.0" viewmodes="maximized">
+  <tizen:application id="PhSlideTv1.PhotoSlideshow" package="PhSlideTv1" required_version="2.3"/>
+  <tizen:profile name="tv-samsung"/>
+  <content src="index.html"/>
+  <icon src="icon.png"/>
+  <name>Photo Slideshow</name>
+  <feature name="http://tizen.org/feature/screen.size.all"/>
+
+  <!-- Sign-in (login.microsoftonline.com) and photos (graph.microsoft.com and OneDrive's download hosts). -->
+  <access origin="*" subdomains="true"/>
+  <tizen:privilege name="http://tizen.org/privilege/internet"/>
+  <tizen:privilege name="http://tizen.org/privilege/tv.inputdevice"/>
+
+  <tizen:setting screen-orientation="landscape" context-menu="disable" background-support="disable"
+                 encryption="disable" install-location="auto" hwkey-event="enable"/>
+</widget>
