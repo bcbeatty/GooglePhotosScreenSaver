@@ -15,6 +15,7 @@ public enum SettingsPage
     ScreenSaver,
     OnThisDay,
     Theme,
+    About,
 }
 
 /// <summary>
@@ -121,7 +122,7 @@ public sealed partial class SettingsEditorForm : Form
         LoadValues(_original);
         WireChangeTracking();
         ApplyTheme();
-        _nav.SelectedIndex = Math.Clamp((int)initialPage, 0, _pages.Count - 1);
+        ShowPage(initialPage);
 
         // Follow Windows when the light/dark mode or accent color changes while the window is open.
         _themeWatcher.ColorsChanged += (_, _) =>
@@ -143,6 +144,7 @@ public sealed partial class SettingsEditorForm : Form
         AddPage("Screen saver", BuildScreenSaverPage());
         AddPage("On this day", BuildOnThisDayPage());
         AddPage("Windows theme", BuildThemePage());
+        AddPage("About", BuildAboutPage());
 
         _nav.ItemHeight = Math.Max(_nav.Font.Height * 2, 28);
         _nav.DrawItem += DrawNavItem;
@@ -182,6 +184,9 @@ public sealed partial class SettingsEditorForm : Form
         Controls.Add(_nav);
         Controls.Add(footer);
     }
+
+    /// <summary>Switches to a page, e.g. when the window is already open and About is chosen in the tray menu.</summary>
+    public void ShowPage(SettingsPage page) => _nav.SelectedIndex = Math.Clamp((int)page, 0, _pages.Count - 1);
 
     private void AddPage(string title, Control page)
     {

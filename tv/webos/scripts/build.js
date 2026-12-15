@@ -24,6 +24,12 @@ fs.mkdirSync(path.join(out, "data"), { recursive: true });
 fs.copyFileSync(places, path.join(out, "data", "places.tsv.gz"));
 
 const info = JSON.parse(fs.readFileSync(path.join(root, "appinfo.json"), "utf8"));
+
+// The version and build time for Settings > About.
+const build = { version: info.version, built: new Date().toISOString() };
+fs.writeFileSync(path.join(out, "js", "build-info.js"),
+  "/* Written by scripts/build.js. */\nwindow.PHOTO_TV_BUILD = " + JSON.stringify(build, null, 2) + ";\n");
+
 const config = fs.readFileSync(path.join(root, "js", "config.js"), "utf8");
 if (/clientId:\s*""/.test(config)) {
   console.log("Note: js/config.js has no client ID; it can be entered on the TV in Settings.");

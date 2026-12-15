@@ -101,6 +101,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         menu.Items.Add(_openCurrentItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Settings...", null, (_, _) => ShowSettings()) { Font = new Font(menu.Font, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripMenuItem("About...", null, (_, _) => ShowSettings(SettingsPage.About)));
         menu.Items.Add(new ToolStripMenuItem("Exit", null, (_, _) => ExitThread()));
         menu.Opening += (_, _) => BuildCurrentPhotosMenu();
 
@@ -752,10 +753,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private void ShowSettings()
+    private void ShowSettings(SettingsPage? page = null)
     {
         if (_settingsForm is { IsDisposed: false })
         {
+            if (page.HasValue) _settingsForm.ShowPage(page.Value);
             _settingsForm.Activate();
             return;
         }
@@ -764,7 +766,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // straight away makes Save feel immediate (and shows the "found N photos" balloon).
         _settingsForm = new SettingsEditorForm(
             _services.Store,
-            _services.Planner.Count == 0 ? SettingsPage.Folders : SettingsPage.Wallpaper,
+            page ?? (_services.Planner.Count == 0 ? SettingsPage.Folders : SettingsPage.Wallpaper),
             onSaved: _ =>
             {
                 _services.ReloadSettings();
