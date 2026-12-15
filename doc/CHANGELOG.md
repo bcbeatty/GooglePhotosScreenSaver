@@ -4,6 +4,17 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-15
+
+### Added
+
+- **About page.** The settings window has a new **About** page showing which app opened it (the wallpaper app, the screen saver or the settings app), its version, when it was built, and the commit it was built from. Each app shows its own build date, so one that wasn't updated with the others stands out. Open it from the new **About...** item in the tray menu, or with `PhotoWallpaperSettings.exe about`.
+- TV app 0.4.0: **About** at the bottom of Settings, with the app's version and when it was built.
+
+### Internal
+
+- `Directory.Build.props` stamps a `BuildDate` (UTC) into every assembly; the new `BuildInfo` (Core) reads it with the version and commit, with tests. The TV app's `scripts/build.js` writes `js/build-info.js` with the version from `appinfo.json` and the build time.
+
 ## [0.7.0] - 2026-12-15
 
 ### Added
@@ -161,7 +172,8 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.5.0...v0.6.0

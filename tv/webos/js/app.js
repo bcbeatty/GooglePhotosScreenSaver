@@ -264,6 +264,11 @@
     rows.push({ label: "Update the photo list", value: photos.length ? photos.length + " photos" : "", enter: updateList });
     rows.push({ label: "Start the slideshow", primary: true, enter: function () { startSlideshow(); } });
 
+    var build = window.PHOTO_TV_BUILD || {};
+    rows.push({ section: true, label: "About" });
+    rows.push({ label: "Version", value: build.version || "not a packaged build" });
+    rows.push({ label: "Built", value: describeBuilt(build.built) });
+
     var focus = settingsMenu ? settingsMenu.focus : 0;
     if (focusLabel) {
       var found = rows.findIndex(function (r) { return r.label === focusLabel; });
@@ -287,6 +292,18 @@
     rotation.setItems(photos.map(keyOf), settings.shuffle);
     refreshOnThisDay(true);
     renderSettings();
+  }
+
+  /** "December 15, 2026, 1:05 PM" in the TV's time, from the build time scripts/build.js wrote. */
+  function describeBuilt(iso) {
+    var d = iso ? new Date(iso) : null;
+    if (!d || isNaN(d.getTime())) return "unknown";
+    var months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October",
+      "November", "December"];
+    var h = d.getHours() % 12 || 12;
+    var m = d.getMinutes() < 10 ? "0" + d.getMinutes() : String(d.getMinutes());
+    return months[d.getMonth()] + " " + d.getDate() + ", " + d.getFullYear() + ", " + h + ":" + m +
+      (d.getHours() < 12 ? " AM" : " PM");
   }
 
   function describeSeconds(s) {

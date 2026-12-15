@@ -2,6 +2,11 @@
   <!-- One version for every project in the solution. Every pull request bumps it (see AGENTS.md, Pull requests)
        and moves the changelog's Unreleased entries into a section for the new version. -->
   <PropertyGroup>
-    <Version>0.7.0</Version>
+    <Version>0.8.0</Version>
   </PropertyGroup>
+
+  <!-- When each assembly was built (UTC, round-trip format), for the About page. See Core's BuildInfo. -->
+  <ItemGroup>
+    <AssemblyMetadata Include="BuildDate" Value="$([System.DateTime]::UtcNow.ToString('o'))" />
+  </ItemGroup>
 </Project>

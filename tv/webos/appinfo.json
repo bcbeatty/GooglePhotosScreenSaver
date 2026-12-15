@@ -1,6 +1,6 @@
 {
   "id": "io.github.bcbeatty.photoslideshow",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "vendor": "Photo Wallpaper",
   "type": "web",
   "main": "index.html",

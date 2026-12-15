@@ -62,7 +62,7 @@ The app has no client secret and needs no other API permissions. Microsoft shows
 - Picture position: Fill, Fit, Stretch, Tile, Center or Span.
 - A different photo on each monitor. With **Span**, one photo stretches across all monitors instead.
 - Rescans the folders every N minutes, so photos you add or delete are picked up automatically.
-- Tray menu: **Next wallpaper**, **Pause/Resume**, **Rescan folders**, **Show current photo(s) in folder** (one entry per monitor), **Settings**, **Exit**.
+- Tray menu: **Next wallpaper**, **Pause/Resume**, **Rescan folders**, **Show current photo(s) in folder** (one entry per monitor), **Settings**, **About**, **Exit**.
 - Optional **Start with Windows**.
 - Optional **HEIC to JPG conversion** for iPhone photos (see below).
 - **On this day** (see below): photos taken around today's date, in any year, are shown first, each once a day.
@@ -99,7 +99,7 @@ The copy that's shown is one on this PC before one in OneDrive (nothing to downl
 
 ## Settings window
 
-All settings are edited in one window with seven pages, listed down the left side:
+All settings are edited in one window with eight pages, listed down the left side:
 
 | Page | What you set |
 | --- | --- |
@@ -110,10 +110,11 @@ All settings are edited in one window with seven pages, listed down the left sid
 | **Screen saver** | Seconds per photo, Fit/Fill, shuffle, file-name caption, a **Preview** button, and a link to Windows Screen Saver Settings |
 | **On this day** | On or off, how many days before and after today's date count, and what share of the photos come from them (see [On this day](#on-this-day)) |
 | **Windows theme** | Light/dark appearance, accent color from the photo, pausing for Windows themes, and **Save as Windows theme** (see below) |
+| **About** | Nothing to set: which app opened the window, its version, when it was built, and the commit it was built from |
 
 You can open it in three ways:
 
-- **`PhotoWallpaperSettings.exe`**, the standalone settings app. It works whether or not the wallpaper app is running. You can open a specific page with `PhotoWallpaperSettings.exe screensaver` (or `folders`, `onedrive`, `wallpaper`, `heic`, `onthisday`, `theme`).
+- **`PhotoWallpaperSettings.exe`**, the standalone settings app. It works whether or not the wallpaper app is running. You can open a specific page with `PhotoWallpaperSettings.exe screensaver` (or `folders`, `onedrive`, `wallpaper`, `heic`, `onthisday`, `theme`, `about`).
 - **Settings...** in the wallpaper app's tray menu, or double-click the tray icon.
 - **Settings...** for PhotoScreenSaver in Windows Screen Saver Settings. This opens on the Screen saver page.
 
