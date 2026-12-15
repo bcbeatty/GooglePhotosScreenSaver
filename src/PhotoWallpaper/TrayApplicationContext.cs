@@ -356,7 +356,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             throw;
         }
 
-        _services.Planner.RefreshOnThisDay();
+        _services.Planner.RefreshPhotoDates();
     }
 
     /// <summary>

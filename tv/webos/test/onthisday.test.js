@@ -51,17 +51,35 @@ function seeded(seed) {
   return () => ((s = (s * 16807) % 2147483647) / 2147483647);
 }
 
-test("featured photos get their share and the rest still all come up", () => {
+test("featured photos are shown once a day and the rest all come up evenly", () => {
   const items = Array.from({ length: 20 }, (_, i) => "p" + i);
-  const r = new Rotation(seeded(11));
-  r.setItems(items, true);
-  r.setFeatured(["p3", "p11", "not-in-list"], 80);
-  assert.strictEqual(r.featuredCount, 2);
+  for (const shuffle of [true, false]) {
+    let today = new Date(2026, 11, 10, 9);
+    const r = new Rotation(seeded(11), () => today);
+    r.setItems(items, shuffle);
+    r.setFeatured(["p3", "p11", "not-in-list"], 80);
+    assert.strictEqual(r.featuredCount, 2);
 
-  const shown = Array.from({ length: 5000 }, () => r.next());
-  const share = shown.filter((p) => p === "p3" || p === "p11").length / shown.length;
-  assert.ok(share > 0.77 && share < 0.83, "share " + share);
-  assert.strictEqual(new Set(shown.filter((p) => p !== "p3" && p !== "p11")).size, 18);
+    const count = (list, p) => list.filter((x) => x === p).length;
+    let shown = Array.from({ length: 18 * 20 }, () => r.next());
+    assert.strictEqual(count(shown, "p3"), 1);
+    assert.strictEqual(count(shown, "p11"), 1);
+    for (const p of items.filter((x) => x !== "p3" && x !== "p11")) {
+      assert.ok(count(shown, p) >= 19 && count(shown, p) <= 21, p + " shown " + count(shown, p));
+    }
+
+    // Finding the photos again the same day doesn't show them again; the next day does, once.
+    r.setFeatured(["p11", "p3"], 80);
+    r.setItems(items.concat(["p20"]), shuffle);
+    r.setFeatured(["p3", "p11"], 80);
+    shown = Array.from({ length: 100 }, () => r.next());
+    assert.strictEqual(count(shown, "p3") + count(shown, "p11"), 0);
+
+    today = new Date(2026, 11, 11, 9);
+    shown = Array.from({ length: 100 }, () => r.next());
+    assert.strictEqual(count(shown, "p3"), 1);
+    assert.strictEqual(count(shown, "p11"), 1);
+  }
 });
 
 test("peek still returns what next will, with featured photos", () => {

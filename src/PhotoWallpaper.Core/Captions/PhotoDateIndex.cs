@@ -44,6 +44,15 @@ public sealed class PhotoDateIndex
         }
     }
 
+    /// <summary>What was read for a photo (its size and date taken), or null when it hasn't been read. Never opens the file.</summary>
+    public Entry? EntryOf(string path)
+    {
+        lock (_gate)
+        {
+            return _entries.TryGetValue(path, out var entry) ? entry : null;
+        }
+    }
+
     /// <summary>
     /// Reads the date of each photo that is new or changed since it was last read, and forgets photos that no
     /// longer exist. Returns how many photos were read. Cancelling keeps what was read so far.

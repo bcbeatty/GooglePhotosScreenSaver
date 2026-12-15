@@ -7,7 +7,7 @@
   "use strict";
 
   var GRAPH = "https://graph.microsoft.com/v1.0";
-  var FIELDS = "id,name,file,folder,photo,location,createdDateTime,lastModifiedDateTime,parentReference";
+  var FIELDS = "id,name,size,file,folder,photo,location,createdDateTime,lastModifiedDateTime,parentReference";
   var PHOTO_EXTENSIONS = /\.(jpe?g|jfif|jpe|png|bmp|dib|gif|tiff?|heic|heif|webp)$/i;
 
   function GraphError(status, message) {
@@ -126,6 +126,7 @@
             };
             // No date taken: "t" is when the file was added, which is fine for the caption but not "on this day".
             if (!(item.photo && item.photo.takenDateTime) && record.t) record.c = 1;
+            if (typeof item.size === "number") record.s = item.size;   // for telling copies apart
             if (item.location && typeof item.location.latitude === "number" && typeof item.location.longitude === "number") {
               record.la = item.location.latitude;
               record.lo = item.location.longitude;

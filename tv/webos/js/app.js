@@ -59,7 +59,7 @@
   }
 
   function usePhotos(list) {
-    photos = list;
+    photos = T.Duplicates.remove(list);   // copies kept in two folders are shown once
     photoByKey = {};
     list.forEach(function (p) { photoByKey[keyOf(p)] = p; });
     rotation.setItems(list.map(keyOf), settings.shuffle);

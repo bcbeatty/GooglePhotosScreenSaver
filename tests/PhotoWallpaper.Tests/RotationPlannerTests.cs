@@ -171,22 +171,45 @@ public class RotationPlannerTests
         return (files, dates);
     }
 
-    [Fact]
-    public void On_this_day_photos_get_the_configured_share()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void On_this_day_photos_are_shown_once_a_day(bool shuffle)
     {
         var (files, dates) = OnThisDayLibrary();
-        var settings = new OnThisDaySettings { Percent = 80 };
-        var planner = new RotationPlanner(new Random(7), () => Today);
-        planner.UseOnThisDay(p => dates[p], () => settings);
+        var today = Today;
+        var planner = new RotationPlanner(new Random(7), () => today);
+        planner.UseOnThisDay(p => dates[p], () => new OnThisDaySettings { Percent = 80 });
+        planner.SetFiles(files, shuffle);
+        Assert.Equal(2, planner.FeaturedCount);
+
+        // A day's worth of picks: each match once, and every other photo evenly, once per cycle.
+        var shown = Enumerable.Range(0, 18 * 20).Select(_ => planner.Next()!).ToList();
+        Assert.Equal(1, shown.Count(p => p == "p03.jpg"));
+        Assert.Equal(1, shown.Count(p => p == "p11.jpg"));
+        Assert.All(shown.Where(p => p is not ("p03.jpg" or "p11.jpg")).GroupBy(p => p), g => Assert.InRange(g.Count(), 19, 21));
+
+        // A new day shows them again, once.
+        today = Today.AddDays(1);
+        shown = Enumerable.Range(0, 100).Select(_ => planner.Next()!).ToList();
+        Assert.Equal(1, shown.Count(p => p == "p03.jpg"));
+        Assert.Equal(1, shown.Count(p => p == "p11.jpg"));
+    }
+
+    [Fact]
+    public void On_this_day_photos_come_first_and_are_not_shown_again_after_a_rescan()
+    {
+        var (files, dates) = OnThisDayLibrary();
+        var planner = new RotationPlanner(new Random(1), () => Today);
+        planner.UseOnThisDay(p => dates.GetValueOrDefault(p), () => new OnThisDaySettings { Percent = 100 });
         planner.SetFiles(files, shuffle: true);
 
-        Assert.Equal(2, planner.FeaturedCount);
-        var shown = Enumerable.Range(0, 5000).Select(_ => planner.Next()!).ToList();
-        var share = shown.Count(p => p is "p03.jpg" or "p11.jpg") / (double)shown.Count;
-        Assert.InRange(share, 0.77, 0.83);
+        Assert.Equal(new[] { "p03.jpg", "p11.jpg" }, new[] { planner.Next()!, planner.Next()! }.OrderBy(p => p));
 
-        // The other photos still all come up, once per cycle of their own.
-        Assert.Equal(files.Length - 2, shown.Where(p => p is not ("p03.jpg" or "p11.jpg")).Distinct().Count());
+        // A rescan that finds a new photo, and more dates becoming known, start new cycles; neither repeats them.
+        planner.SetFiles(files.Append("p20.jpg").ToArray(), shuffle: true);
+        planner.RefreshPhotoDates();
+        Assert.DoesNotContain(Enumerable.Range(0, 100).Select(_ => planner.Next()), p => p is "p03.jpg" or "p11.jpg");
     }
 
     [Fact]
@@ -198,7 +221,7 @@ public class RotationPlannerTests
         planner.UseOnThisDay(p => dates[p], () => settings);
         planner.SetFiles(files, shuffle: true);
 
-        Assert.All(Enumerable.Range(0, 50).Select(_ => planner.Next()), p => Assert.Contains(p, new[] { "p03.jpg", "p11.jpg" }));
+        Assert.All(Enumerable.Range(0, 2).Select(_ => planner.Next()), p => Assert.Contains(p, new[] { "p03.jpg", "p11.jpg" }));
 
         settings.Enabled = false;
         Assert.Equal(0, planner.FeaturedCount);
@@ -222,7 +245,7 @@ public class RotationPlannerTests
         Assert.Equal(2, planner.FeaturedCount);
         dates["p15.jpg"] = new DateTime(2011, 12, 10);
         Assert.Equal(2, planner.FeaturedCount);    // not until the dates are refreshed
-        planner.RefreshOnThisDay();
+        planner.RefreshPhotoDates();
         Assert.Equal(3, planner.FeaturedCount);
     }
 

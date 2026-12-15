@@ -8,13 +8,18 @@ namespace PhotoWallpaper.Core.Rotation;
 /// never starts with the photo that just ended the previous one.
 /// When local and OneDrive photos alternate, each source has its own cycle and the two take turns 1:1.
 /// With "on this day" (<see cref="UseOnThisDay"/>), photos taken around today's date have a cycle of their own,
-/// and that share of the picks comes from it; the other picks come from the remaining photos as above.
+/// and that share of the picks comes from it until each of them has been shown once that day; the other picks, and
+/// every pick after that, come from the remaining photos as above.
+/// With <see cref="SkipDuplicates"/>, copies of the same photo kept in more than one place are shown only once.
 /// </summary>
 public sealed class RotationPlanner
 {
     private readonly Random _random;
     private readonly Func<DateTime> _today;
+    private IReadOnlyList<string> _input = Array.Empty<string>();
     private IReadOnlyList<string> _files = Array.Empty<string>();
+    private Func<string, PhotoIdentity?>? _identityOf;
+    private bool _duplicatesStale;
     private bool _shuffle;
     private bool _alternate;
     private List<Cycle> _cycles = new();
@@ -27,6 +32,10 @@ public sealed class RotationPlanner
     private Cycle? _featuredCycle;
     private int _featuredPercent;
 
+    // The "on this day" photos already shown today; each is shown once a day.
+    private DateTime _featuredShownOn;
+    private readonly HashSet<string> _featuredShown = new(StringComparer.OrdinalIgnoreCase);
+
     /// <param name="today">The current date, for tests; defaults to <see cref="DateTime.Today"/>.</param>
     public RotationPlanner(Random? random = null, Func<DateTime>? today = null)
     {
@@ -36,7 +45,15 @@ public sealed class RotationPlanner
 
     public string? Current { get; private set; }
 
-    public int Count => _files.Count;
+    /// <summary>How many photos are in the rotation, copies left out.</summary>
+    public int Count
+    {
+        get
+        {
+            RefreshDuplicatesIfStale();
+            return _files.Count;
+        }
+    }
 
     /// <summary>How many photos match "on this day" right now (0 when it's off).</summary>
     public int FeaturedCount
@@ -56,30 +73,48 @@ public sealed class RotationPlanner
     public void SetFiles(IReadOnlyList<string> files, bool shuffle, bool alternateSources = false)
     {
         var changed = shuffle != _shuffle || alternateSources != _alternate ||
-                      !files.SequenceEqual(_files, StringComparer.OrdinalIgnoreCase);
-        _files = files.ToList();
+                      !files.SequenceEqual(_input, StringComparer.OrdinalIgnoreCase);
+        _input = files.ToList();
         _shuffle = shuffle;
         _alternate = alternateSources;
         if (!changed) return;
 
+        _files = WithoutDuplicates();
+        _duplicatesStale = false;
         _featured = FindFeatured();
         Rebuild();
     }
 
     /// <summary>
+    /// Shows copies of the same photo only once (see <see cref="DuplicatePhotos"/>). <paramref name="identityOf"/>
+    /// tells what is known about a photo; copies are found again after <see cref="RefreshPhotoDates"/>.
+    /// </summary>
+    public void SkipDuplicates(Func<string, PhotoIdentity?> identityOf)
+    {
+        _identityOf = identityOf;
+        _duplicatesStale = true;
+    }
+
+    /// <summary>
     /// Turns on "on this day": <paramref name="dateOf"/> gives the date a photo was taken (null when unknown) and
     /// <paramref name="settings"/> the current settings, read again before each pick. The matches are found again
-    /// when the date or the settings change, and after <see cref="RefreshOnThisDay"/>.
+    /// when the date or the settings change, and after <see cref="RefreshPhotoDates"/>.
     /// </summary>
     public void UseOnThisDay(Func<string, DateTime?> dateOf, Func<OnThisDaySettings> settings)
     {
         _dateOf = dateOf;
         _onThisDaySettings = settings;
-        RefreshOnThisDay();
+        _featuredFor = null;
     }
 
-    /// <summary>Finds the "on this day" photos again, e.g. after more photo dates became known.</summary>
-    public void RefreshOnThisDay() => _featuredFor = null;
+    /// <summary>
+    /// Finds the "on this day" photos and the copies again, e.g. after more photo dates became known.
+    /// </summary>
+    public void RefreshPhotoDates()
+    {
+        _featuredFor = null;
+        _duplicatesStale = true;
+    }
 
     public string? Next()
     {
@@ -92,8 +127,12 @@ public sealed class RotationPlanner
 
         if (_featuredCycle != null && _random.Next(100) < _featuredPercent)
         {
-            Current = _featuredCycle.Next(_shuffle, _random);
-            return Current;
+            var featured = NextFeatured();
+            if (featured != null)
+            {
+                Current = featured;
+                return Current;
+            }
         }
 
         _turn = (_turn + 1) % _cycles.Count;
@@ -107,6 +146,7 @@ public sealed class RotationPlanner
     /// </summary>
     public IReadOnlyList<string> NextBatch(int count)
     {
+        RefreshFeaturedIfStale();
         var batch = new List<string>(Math.Max(0, count));
         if (count <= 0 || _files.Count == 0) return batch;
 
@@ -134,8 +174,45 @@ public sealed class RotationPlanner
         return batch;
     }
 
+    /// <summary>
+    /// The next "on this day" photo not shown yet today, or null when all of them have been. Two passes over the
+    /// cycle are enough to reach every photo whatever point the cycle is at.
+    /// </summary>
+    private string? NextFeatured()
+    {
+        var today = _today().Date;
+        if (_featuredShownOn != today)
+        {
+            _featuredShownOn = today;
+            _featuredShown.Clear();
+        }
+
+        for (var attempt = 0; attempt < _featured.Count * 2; attempt++)
+        {
+            var photo = _featuredCycle!.Next(_shuffle, _random);
+            if (_featuredShown.Add(photo)) return photo;
+        }
+
+        return null;
+    }
+
+    private List<string> WithoutDuplicates() =>
+        _identityOf == null ? _input.ToList() : DuplicatePhotos.Remove(_input, _identityOf);
+
+    private void RefreshDuplicatesIfStale()
+    {
+        if (!_duplicatesStale) return;
+        _duplicatesStale = false;
+        var files = WithoutDuplicates();
+        if (files.SequenceEqual(_files, StringComparer.OrdinalIgnoreCase)) return;
+        _files = files;
+        _featured = FindFeatured();
+        Rebuild();
+    }
+
     private void RefreshFeaturedIfStale()
     {
+        RefreshDuplicatesIfStale();
         if (_onThisDaySettings == null) return;
         var settings = _onThisDaySettings();
         var key = (_today().Date, settings.IsActive, settings.DaysBeforeClamped, settings.DaysAfterClamped);

@@ -4,6 +4,21 @@ All notable changes to this project are recorded here. The format follows [Keep 
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-15
+
+### Added
+
+- **Copies of a photo are shown once.** A photo kept in more than one place used to come up once for each copy: in two of your folders, on this PC and in OneDrive, or as `IMG_0001 (1).jpg` or `IMG_0001 - Copy.jpg` next to `IMG_0001.jpg`. Two photos now count as the same when their names match (ignoring the extension and a copy marker) and their dates taken are equal to the second, or, when a date is missing, they're the same format and size. A name alone is never enough, since cameras reuse numbers. The copy shown is one on this PC before one in OneDrive, and a JPG before a HEIC. Local copies are found as their dates are read for **On this day**. No setting; it's always on.
+- TV app 0.3.0: the same for copies in different OneDrive folders.
+
+### Changed
+
+- **On this day shows each matching photo once a day.** The matches used to take 80% of all picks all day long, so with a handful of matches the same few photos came back over and over. They're now shown first, each once, and then the rest of your library takes over until the next day. `onThisDay.percent` (default `80`) now sets the share only until every match has been shown that day. Restarting the wallpaper app or the screen saver starts the day's matches over. TV app 0.3.0 does the same.
+
+### Internal
+
+- New `DuplicatePhotos` (Core) and `js/lib/duplicates.js` (TV app) with the same rules and the same test cases; `RotationPlanner.SkipDuplicates`, and `RotationPlanner.RefreshOnThisDay` renamed `RefreshPhotoDates` since it now finds copies again too. `PhotoDateIndex.EntryOf` gives a photo's saved size and date. The TV app now asks OneDrive for each photo's size.
+
 ## [0.6.1] - 2026-12-10
 
 ### Internal
@@ -146,7 +161,8 @@ First labelled version.
 
 - All Google Photos access: OAuth sign-in, the Photos Library and Picker API clients, the download cache and the `Google.Apis.Auth` dependency.
 
-[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.1...HEAD
+[Unreleased]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.1...v0.7.0
 [0.6.1]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/bcbeatty/GooglePhotosScreenSaver/compare/v0.4.0...v0.5.0
